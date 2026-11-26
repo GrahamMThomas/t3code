@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Input } from "../ui/input";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { searchableSetting, type SettingsSearchItemId } from "./settingsSearch";
+import { useSearchableSetting, type SettingsSearchItemId } from "./settingsSearch";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -54,17 +54,18 @@ function TicketLinkFieldRow({ field }: { readonly field: TicketLinkField }) {
   const edited = useRef(false);
   const current = field.format(settings.ticketLinks);
   const scopeKey = targets.map((target) => target.environmentId).join(",");
+  const setting = useSearchableSetting();
 
   return (
     <SettingsRow
-      {...searchableSetting(field.searchId)}
+      {...setting(field.searchId)}
       description={field.description}
       serverScoped
       settingKeys={["ticketLinks"]}
       resetAction={
         mixed || current !== "" ? (
           <SettingResetButton
-            label={field.label.toLowerCase()}
+            ariaLabel={`Reset ${field.label.toLowerCase()} to default`}
             onClick={() => updateSettings({ ticketLinks: field.patch("") })}
           />
         ) : null

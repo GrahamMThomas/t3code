@@ -21,7 +21,7 @@ export const threadLinkCommand = Command.make("link", {
     Effect.gen(function* () {
       const threadId = yield* decodeThreadId(flags.thread);
       yield* withThreadTools(
-        flags,
+        { ...flags, json: false },
         Effect.fn("cli.thread.link")(function* (tools) {
           const linked = yield* tools.call(
             "link_pull_request",

@@ -46,7 +46,7 @@ const remotesOf = Effect.fn("ExtraRemoteIdentities.remotesOf")(function* (rootPa
   if (result._tag === "None" || result.value.timedOut || result.value.code !== 0) {
     return new Map<string, string>();
   }
-  return parseRemoteFetchUrls(result.value.stdout);
+  return parseRemoteFetchUrls(result.value.stdout, new Map());
 });
 
 /** One identity per recognized remote whose repository differs from the primary one. */
@@ -59,10 +59,13 @@ export function extraIdentities(
   const extras: RepositoryIdentity[] = [];
   for (const [remoteName, remoteUrl] of remotes) {
     if (sourceControlDefinitions.recognizeRemote(remoteUrl) === null) continue;
+    const originUrl = remotes.get("origin");
     const identity = buildRepositoryIdentity({
       remoteName,
       remoteUrl,
-      originUrl: remotes.get("origin"),
+      keyUrl: remoteUrl,
+      originUrl,
+      originKeyUrl: originUrl,
       rootPath,
     });
     if (seen.has(identity.canonicalKey)) continue;
