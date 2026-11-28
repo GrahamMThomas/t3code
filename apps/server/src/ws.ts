@@ -238,6 +238,7 @@ import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import { assertCheckoutIdle } from "./git/sharedCheckoutGuard.ts";
 import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
 import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
+import { notifyThreadOfCommit } from "./git/notifyThreadOfCommit.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
@@ -3359,6 +3360,18 @@ export const layerWsRpc = (
                           Effect.provideService(
                             RepositoryIdentityResolver.RepositoryIdentityResolver,
                             repositoryIdentityResolver,
+                          ),
+                          Effect.andThen(
+                            notifyThreadOfCommit({
+                              threadId: input.threadId,
+                              result,
+                              commandId: serverCommandId("commit-notice"),
+                            }).pipe(
+                              Effect.provideService(
+                                ThreadManagementService.ThreadManagementService,
+                                threadManagement,
+                              ),
+                            ),
                           ),
                         )
                     ).pipe(
