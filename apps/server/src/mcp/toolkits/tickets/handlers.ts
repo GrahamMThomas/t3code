@@ -58,13 +58,16 @@ const make = Effect.gen(function* () {
       Effect.map((uuid) => CommandId.make(`server:mcp-ticket-link:${threadId}:${uuid}`)),
     );
 
-  const readTickets = Effect.fn("TicketsToolkit.readTickets")(function* (threadId: ThreadId) {
+  const readTickets = Effect.fn("TicketsToolkit.readTickets")(function* (
+    scope: McpInvocationContext.McpInvocationScope,
+    threadId: ThreadId,
+  ) {
     const thread = yield* engine.getThreadShell(threadId).pipe(
       Effect.map(Option.fromNullishOr),
       Effect.mapError((cause) => new TicketLinkFailedError({ cause })),
     );
     if (Option.isNone(thread) || thread.value.deletedAt !== null) {
-      return yield* threadNotFound(engine, threadId, `Thread ${threadId} was not found.`);
+      return yield* threadNotFound(engine, scope, threadId, `Thread ${threadId} was not found.`);
     }
     return thread.value.tickets ?? [];
   });
@@ -78,7 +81,7 @@ const make = Effect.gen(function* () {
     if (threadId === undefined) return yield* new TicketThreadRequiredError();
     const ticket = ticketRefFromTarget(input);
     if (typeof ticket === "string") return yield* new TicketTargetInvalidError({ detail: ticket });
-    const before = yield* readTickets(threadId);
+    const before = yield* readTickets(scope, threadId);
     const changed = before.some((link) => threadTicketKeysEqual(link, ticket)) !== linked;
     if (changed) {
       yield* engine
@@ -106,7 +109,7 @@ const make = Effect.gen(function* () {
           ),
         );
     }
-    const after = changed ? yield* readTickets(threadId) : before;
+    const after = changed ? yield* readTickets(scope, threadId) : before;
     return { changed, tickets: after.map(entryOf) } satisfies TicketLinksResult;
   });
 

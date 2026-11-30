@@ -56,3 +56,4 @@ node_modules/
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+/packages/ssh/.ssh-launcher-test-*/

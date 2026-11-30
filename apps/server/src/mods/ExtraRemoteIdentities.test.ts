@@ -28,13 +28,15 @@ const REMOTE_OUTPUT = [
 const primary: RepositoryIdentity = buildRepositoryIdentity({
   remoteName: "origin",
   remoteUrl: GITHUB,
+  keyUrl: GITHUB,
   originUrl: GITHUB,
+  originKeyUrl: GITHUB,
   rootPath: ROOT,
 });
 
 describe("extraIdentities", () => {
   it("adds one identity per other remote and skips the primary's repository", () => {
-    const extras = extraIdentities(primary, ROOT, parseRemoteFetchUrls(REMOTE_OUTPUT));
+    const extras = extraIdentities(primary, ROOT, parseRemoteFetchUrls(REMOTE_OUTPUT, new Map()));
     expect(extras.map((identity) => identity.locator.remoteName)).toEqual(["forgejo"]);
     expect(extras[0]?.canonicalKey).toBe("localhost/jax/product-services");
     expect(extras[0]?.rootPath).toBe(ROOT);
@@ -42,12 +44,12 @@ describe("extraIdentities", () => {
 
   it("adds nothing when every remote points at the primary's repository", () => {
     const mirror = `mirror\t${GITHUB} (fetch)\norigin\t${GITHUB} (fetch)`;
-    expect(extraIdentities(primary, ROOT, parseRemoteFetchUrls(mirror))).toEqual([]);
+    expect(extraIdentities(primary, ROOT, parseRemoteFetchUrls(mirror, new Map()))).toEqual([]);
   });
 });
 
 describe("withExtraRemotes", () => {
-  const forgejo = extraIdentities(primary, ROOT, parseRemoteFetchUrls(REMOTE_OUTPUT));
+  const forgejo = extraIdentities(primary, ROOT, parseRemoteFetchUrls(REMOTE_OUTPUT, new Map()));
   const service = ExtraRemoteIdentities.of({ forPrimary: () => Effect.succeed(forgejo) });
   const project = { id: "p1", repositoryIdentity: primary };
 
