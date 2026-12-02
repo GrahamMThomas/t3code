@@ -89,8 +89,15 @@ export function presentThreadLinkedPullRequests(
   const { changeRequest } =
     sourceControlClients.findByChangeRequestUrl(link.url) ?? sourceControlClients.get(undefined);
   const snapshot = link.snapshot;
-  const linkedCount = badge.kind === "pull-request" && badge.others > 0 ? badge.others + 1 : null;
-  const isMultiple = badge.kind === "stack" || linkedCount !== null;
+  const linkedCount =
+    badge.kind === "single-open"
+      ? badge.total
+      : badge.kind === "pull-request" && badge.others > 0
+        ? badge.others + 1
+        : null;
+  // The one open PR keeps its own state; the count beside it covers the rest.
+  const isMultiple =
+    badge.kind === "stack" || (linkedCount !== null && badge.kind !== "single-open");
   const state = isMultiple
     ? badge.state === "draft"
       ? "open"
@@ -102,12 +109,19 @@ export function presentThreadLinkedPullRequests(
   const label =
     badge.kind === "stack"
       ? String(badge.layers)
-      : linkedCount !== null
-        ? `+${linkedCount}`
-        : String(link.number);
+      : badge.kind === "single-open"
+        ? `${link.number} +${badge.total}`
+        : linkedCount !== null
+          ? `+${linkedCount}`
+          : String(link.number);
   return {
-    kind: badge.kind,
-    others: badge.kind === "pull-request" ? badge.others : 0,
+    kind: badge.kind === "stack" ? "stack" : "pull-request",
+    others:
+      badge.kind === "pull-request"
+        ? badge.others
+        : badge.kind === "single-open"
+          ? badge.total - 1
+          : 0,
     number: link.number,
     state,
     isDraft,

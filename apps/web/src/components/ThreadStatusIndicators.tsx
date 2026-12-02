@@ -202,7 +202,7 @@ export {
 } from "@t3tools/client-runtime/thread-pull-requests";
 
 export interface ThreadPullRequestBadgePresentation {
-  readonly Icon: PullRequestGlyphIcon;
+  readonly Icon: PullRequestGlyphIcon | null;
   readonly toneClassName: string;
   readonly label: string;
   readonly text: string | number;
@@ -392,12 +392,31 @@ function resolveThreadPullRequestBadgePresentation(
       text: `+${badge.others + 1}`,
     };
   }
-  return {
+  const single = {
     Icon: status?.Icon ?? PullRequestGlyph.pullRequest,
     toneClassName: status?.colorClass ?? "text-muted-foreground",
     label: tooltip,
     text: number,
   };
+  if (badge?.kind === "single-open") {
+    return {
+      ...single,
+      label: moreLinkedBadgeLabel(badge.state, tooltip, badge.total - 1, resolve),
+      text: `${number} +${badge.total}`,
+    };
+  }
+  return single;
+}
+
+function opensLinkedList(badge: ThreadPullRequestBadge | null): boolean {
+  if (badge === null) return false;
+  switch (badge.kind) {
+    case "stack":
+    case "single-open":
+      return true;
+    case "pull-request":
+      return badge.others > 0;
+  }
 }
 
 export function ThreadPullRequestBadgeControl({
@@ -424,19 +443,28 @@ export function ThreadPullRequestBadgeControl({
   const m = useMessages();
   const presentation = resolveThreadPullRequestBadgePresentation({ badge, number, url, status }, m);
   if (presentation === null) return null;
+  const shared = { render, url, number, status, pullRequests, onOpenList, onOpenPullRequest, side };
+  if (badge?.kind === "single-open") {
+    const single = resolveThreadPullRequestBadgePresentation(
+      { badge: null, number, url, status },
+      m,
+    );
+    // The number opens the one open PR; the count beside it opens every linked PR.
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1">
+        {single === null ? null : (
+          <PullRequestBadge {...shared} presentation={single} opensList={false} />
+        )}
+        <PullRequestBadge
+          {...shared}
+          presentation={{ ...presentation, Icon: null, text: `+${badge.total}` }}
+          opensList
+        />
+      </span>
+    );
+  }
   return (
-    <PullRequestBadge
-      render={render}
-      presentation={presentation}
-      opensList={badge !== null && (badge.kind === "stack" || badge.others > 0)}
-      url={url}
-      number={number}
-      status={status}
-      pullRequests={pullRequests}
-      onOpenList={onOpenList}
-      onOpenPullRequest={onOpenPullRequest}
-      side={side}
-    />
+    <PullRequestBadge {...shared} presentation={presentation} opensList={opensLinkedList(badge)} />
   );
 }
 
@@ -525,7 +553,7 @@ export function ThreadLinkBadge({
   children,
 }: {
   control: ReactElement;
-  Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }> | null;
   toneClassName: string;
   text: string | number;
   side?: ThreadLinkBadgeSide | undefined;
@@ -547,7 +575,7 @@ export function ThreadLinkBadge({
       }
     >
       <span className={cn("contents font-normal text-xs tabular-nums", toneClassName)}>
-        <Icon aria-hidden className="size-3 shrink-0" />
+        {Icon === null ? null : <Icon aria-hidden className="size-3 shrink-0" />}
         <span className="max-w-16 truncate">{text}</span>
       </span>
     </SharedTooltipTrigger>
@@ -1133,7 +1161,7 @@ export function ThreadSearchPullRequestNumber({
     m,
   );
   if (presentation === null) return null;
-  const aggregate = badge !== null && (badge.kind === "stack" || badge.others > 0);
+  const aggregate = badge !== null && badge.kind !== "single-open" && opensLinkedList(badge);
   const state = aggregate
     ? badge.state
     : pr === null
@@ -1152,7 +1180,9 @@ export function ThreadSearchPullRequestNumber({
       )}
     >
       {/* text-current opts out of the command palette's muted icon color. */}
-      <presentation.Icon aria-hidden className="size-3 shrink-0 text-current" />
+      {presentation.Icon === null ? null : (
+        <presentation.Icon aria-hidden className="size-3 shrink-0 text-current" />
+      )}
       <span>{presentation.text}</span>
     </span>
   );

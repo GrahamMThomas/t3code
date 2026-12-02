@@ -53,6 +53,16 @@ describe("presentThreadLinkedPullRequests", () => {
     ).toMatchObject({ kind: "stack", label: "2", number: 2, url: top.url });
   });
 
+  it("shows the one open PR's number beside the total linked count", () => {
+    const merged = linkedPr(10, { snapshot: { ...linkedPr(10).snapshot!, state: "merged" } });
+    expect(presentThreadLinkedPullRequests([merged, linkedPr(13152)])).toMatchObject({
+      kind: "pull-request",
+      label: "13152 +2",
+      number: 13152,
+      state: "open",
+    });
+  });
+
   it("names a single link with its host's term", () => {
     expect(presentThreadLinkedPullRequests([linkedPr(7)])?.accessibilityLabel).toBe(
       "#7 pull request open",

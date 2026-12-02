@@ -56,6 +56,8 @@ export type ThreadPullRequestBadge = {
       readonly layers: number;
     }
   | { readonly kind: "pull-request"; readonly others: number }
+  /** Exactly one linked PR is open; the badge names it and counts every linked PR. */
+  | { readonly kind: "single-open"; readonly total: number }
 );
 
 /**
@@ -300,6 +302,9 @@ export function makeThreadPullRequests(
         : states.every((entry) => entry === "merged")
           ? "merged"
           : "closed";
+    if (visible.length > 1 && visible.filter(isOpen).length === 1) {
+      return { kind: "single-open", total: visible.length, state };
+    }
     const chains = resolveThreadPullRequestChains(visible);
     if (visible.length > 1 && chains.length === 1) {
       return { kind: "stack", layers: visible.length, state };

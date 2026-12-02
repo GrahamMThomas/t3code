@@ -376,8 +376,8 @@ describe("chain selection and badge state", () => {
       link: { number: 1 },
     });
     expect(resolveThreadPullRequestBadge([bottom, { ...top, snapshot: null }])).toEqual({
-      kind: "stack",
-      layers: 2,
+      kind: "single-open",
+      total: 2,
       state: "open",
     });
   });
@@ -390,12 +390,33 @@ describe("chain selection and badge state", () => {
       layers: 2,
       state: "closed",
     });
-    expect(resolveThreadPullRequestBadge([bottom, top, link(3)])).toEqual({
+    expect(resolveThreadPullRequestBadge([bottom, top, link(3), link(4)])).toEqual({
       kind: "pull-request",
-      others: 2,
+      others: 3,
       state: "open",
     });
     expect(resolveThreadPullRequestBadge([link(3, { source: "stack-dismissed" })])).toBeNull();
+  });
+
+  it("names the only open pull request among older ones, stacked or not", () => {
+    const merged = link(1, { snapshot: snapshot({ state: "merged", headBranch: "base" }) });
+    const unrelated = link(2, { snapshot: snapshot({ headBranch: "other" }) });
+    const stacked = link(3, { snapshot: snapshot({ headBranch: "top", baseBranch: "base" }) });
+    expect(resolveThreadPullRequestBadge([merged, unrelated])).toEqual({
+      kind: "single-open",
+      total: 2,
+      state: "open",
+    });
+    expect(resolveThreadPullRequestBadge([merged, stacked])).toEqual({
+      kind: "single-open",
+      total: 2,
+      state: "open",
+    });
+    expect(resolveThreadPullRequestBadge([unrelated])).toEqual({
+      kind: "pull-request",
+      others: 0,
+      state: "open",
+    });
   });
 
   it("keeps branch matching case-sensitive while ignoring repository case", () => {
