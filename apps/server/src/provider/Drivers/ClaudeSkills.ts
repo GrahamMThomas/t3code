@@ -573,11 +573,51 @@ const discoverInlinePluginSkillRoots = Effect.fn("discoverInlinePluginSkillRoots
   return { roots, names };
 });
 
+type SkillsDirectory = { readonly directory: string; readonly scope: ClaudeSkillScope };
+
+/**
+ * Manifest-bearing plugin folders Claude Code auto-loads from `.claude/skills/` as
+ * `<name>@skills-dir`. Inline and installed plugins of the same name win, so they come in claimed.
+ */
+const discoverSkillsDirPluginSkillRoots = Effect.fn("discoverSkillsDirPluginSkillRoots")(function* (
+  skillsDirectories: ReadonlyArray<SkillsDirectory>,
+  claimedPluginNames: ReadonlySet<string>,
+  enabledPlugins: ReadonlyMap<string, boolean>,
+  managedPluginNames: ReadonlySet<string>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const roots: Array<ClaudeSkillRoot> = [];
+  const names = new Set<string>();
+  for (const { directory, scope } of skillsDirectories) {
+    const children = yield* fileSystem
+      .readDirectory(directory)
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    for (const child of [...children].sort()) {
+      const pluginPath = path.join(directory, child);
+      const manifest = yield* readPluginManifest(pluginPath);
+      if (manifest === undefined) continue;
+      const prefix = manifest.name ?? child;
+      const key = pluginNameKey(prefix);
+      if (claimedPluginNames.has(key) || names.has(key) || managedPluginNames.has(key)) continue;
+      const setting = enabledPlugins.get(`${prefix}@skills-dir`);
+      if (setting === false || (setting === undefined && manifest.defaultEnabled === false)) {
+        continue;
+      }
+      names.add(key);
+      roots.push(...(yield* pluginSkillRoots(pluginPath, scope, prefix, manifest)));
+    }
+  }
+  return { roots, names };
+});
+
 const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function* (
   configDirPath: string,
   cwd: string | undefined,
   enabledPlugins: ReadonlyMap<string, boolean>,
   inlinePluginNames: ReadonlySet<string>,
+  skillsDirectories: ReadonlyArray<SkillsDirectory>,
+  managedPluginNames: ReadonlySet<string>,
   syncedBucket: string | undefined,
   environment: NodeJS.ProcessEnv,
 ) {
@@ -682,6 +722,14 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
         : undefined;
     roots.push(...(yield* pluginSkillRoots(installPath, scope, prefix, manifest, entrySkills)));
   }
+  const skillsDirPlugins = yield* discoverSkillsDirPluginSkillRoots(
+    skillsDirectories,
+    claimedPluginNames,
+    enabledPlugins,
+    managedPluginNames,
+  );
+  roots.push(...skillsDirPlugins.roots);
+  for (const name of skillsDirPlugins.names) claimedPluginNames.add(name);
   if (syncedBucket === undefined) return roots;
 
   const syncedPath = path.join(configDirPath, "plugins", "synced");
@@ -888,12 +936,16 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
     managedPluginNames,
   );
 
+  const skillsDirectories: ReadonlyArray<SkillsDirectory> = [
+    { directory: path.join(configDirPath, "skills"), scope: "user" },
+    ...(cwd ? [{ directory: path.join(cwd, ".claude", "skills"), scope: "project" as const }] : []),
+  ];
+
   const roots: ReadonlyArray<ClaudeSkillRoot> = [
     ...(managedDirectory
       ? [{ directory: path.join(managedDirectory, ".claude", "skills"), scope: "user" as const }]
       : []),
-    { directory: path.join(configDirPath, "skills"), scope: "user" },
-    ...(cwd ? [{ directory: path.join(cwd, ".claude", "skills"), scope: "project" as const }] : []),
+    ...skillsDirectories,
     ...claudeLaunchArgDirectories(config.launchArgs)
       .filter((directory) => directory && (cwd || path.isAbsolute(directory)))
       .map((directory) => ({
@@ -906,6 +958,8 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
       cwd,
       enabledPlugins,
       inlinePlugins.names,
+      skillsDirectories,
+      managedPluginNames,
       syncedBucket,
       env,
     )),
