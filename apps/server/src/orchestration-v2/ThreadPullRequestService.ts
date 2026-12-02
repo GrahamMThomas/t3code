@@ -163,7 +163,8 @@ export const make = Effect.gen(function* () {
     refresh: boolean,
   ) {
     const tracked = project.trackedFolders ?? [];
-    if (tracked.length === 0 || thread.archivedAt !== null) return;
+    // Without a worktree, the tracked repositories are shared checkouts too.
+    if (tracked.length === 0 || thread.archivedAt !== null || thread.worktreePath === null) return;
     const { checkpointScopes } = yield* orchestrator.getCheckpointContext(thread.id);
     const cwds = new Set(
       checkpointScopes.flatMap((scope) =>
@@ -181,7 +182,7 @@ export const make = Effect.gen(function* () {
           if (!local.isRepo || local.refName === null || local.isDefaultRef) return;
           // A worktree thread's repositories are on its branch. A scope recorded before the
           // thread moved still names the shared checkout, whose branch is someone else's.
-          if (thread.worktreePath !== null && local.refName !== thread.branch) return;
+          if (local.refName !== thread.branch) return;
           const detected = yield* git.branchPullRequest(
             { cwd, branch: local.refName },
             { refresh, confirmTerminal: false },
@@ -243,6 +244,7 @@ export const make = Effect.gen(function* () {
       const candidates = snapshotThreads.filter(
         (thread) =>
           thread.archivedAt === null &&
+          thread.worktreePath !== null &&
           thread.branch !== null &&
           (thread.settledOverride === "settled" || thread.settledAt !== null) &&
           thread.branchPullRequest == null,
@@ -264,9 +266,11 @@ export const make = Effect.gen(function* () {
     for (const threadId of checkedIds) {
       if (!visibleThreadIds.has(threadId)) pendingBackfill.delete(threadId);
     }
+    // Only a thread with its own worktree owns its branch's pull request; see ownBranchPullRequestOf.
     const threads = snapshotThreads.filter(
       (thread) =>
         thread.archivedAt === null &&
+        thread.worktreePath !== null &&
         ((thread.settledOverride !== "settled" && thread.settledAt === null) ||
           request.threadId !== null ||
           pendingBackfill.has(thread.id)) &&
@@ -366,24 +370,8 @@ export const make = Effect.gen(function* () {
 
           const plans = yield* Effect.forEach(group, (thread) =>
             Effect.gen(function* () {
-              let branchPullRequest =
+              const branchPullRequest =
                 dropsHistorical && isHistoricalFor(thread) ? null : detectedReference;
-              if (
-                branchPullRequest === null &&
-                thread.branch !== null &&
-                thread.worktreePath === null &&
-                thread.branchPullRequest != null
-              ) {
-                const previous = yield* pullRequests.summary(thread.branchPullRequest, {
-                  recoverTransientFailure: false,
-                });
-                if (
-                  previous.headBranch === thread.branch &&
-                  (previous.state === "merged" || previous.state === "closed")
-                ) {
-                  branchPullRequest = thread.branchPullRequest;
-                }
-              }
 
               let replacement: ThreadLinkedPullRequest | undefined;
               if (

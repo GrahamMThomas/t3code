@@ -100,6 +100,7 @@ import { outputRequestProblem } from "./runOutput.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
+import { ownBranchPullRequestOf } from "@t3tools/shared/threadPullRequests";
 import {
   backgroundWorkHoldsCompletion,
   derivePendingBackgroundWork,
@@ -5331,7 +5332,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   snapshot: null,
                   stack: null,
                 };
-            const branch = thread.branchPullRequest;
+            const branch = ownBranchPullRequestOf(thread);
             const branchKey = branch ? legacyThreadPullRequestKey(branch) : null;
             // A link hides the branch pull request, so the first one keeps it: always when the
             // user links, and for one opened here when it is in another repository, such as a

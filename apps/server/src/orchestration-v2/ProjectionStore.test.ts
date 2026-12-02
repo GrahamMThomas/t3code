@@ -8285,6 +8285,67 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
   );
 
   it.effect.each([
+    ["a worktree", "/worktrees/own", true],
+    ["no worktree", null, false],
+  ] as const)(
+    "shows a remembered branch pull request only for a thread with %s",
+    ([name, worktreePath, shown]) =>
+      Effect.gen(function* () {
+        const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+        const now = yield* DateTime.now;
+        const threadId = ThreadId.make(`thread:projection-shell-branch-pr:${name}`);
+        const branchPullRequest = {
+          projectId: ProjectId.make("project:projection-shell-branch-pr"),
+          repository: "acme/project",
+          number: 7,
+          url: "https://github.com/acme/project/pull/7",
+        };
+        yield* projectionStore.apply({
+          id: EventId.make(`event:projection-shell-branch-pr:${name}`),
+          type: "thread.created",
+          threadId,
+          occurredAt: now,
+          payload: {
+            createdBy: "user",
+            creationSource: "web",
+            id: threadId,
+            projectId: branchPullRequest.projectId,
+            title: "Branch PR",
+            providerInstanceId,
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: "feature/checkout",
+            worktreePath,
+            branchPullRequest,
+            activeProviderThreadId: null,
+            lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+            forkedFrom: null,
+            createdAt: now,
+            updatedAt: now,
+            archivedAt: null,
+            settledOverride: null,
+            settledAt: null,
+            lastVisitedAt: null,
+            deletedAt: null,
+          },
+        });
+
+        const sqlShell = (yield* projectionStore.getShellSnapshot()).threads.find(
+          (thread) => thread.id === threadId,
+        );
+        const memoryShell = ProjectionStore.threadShellFromProjection(
+          yield* projectionStore.getThreadProjection(threadId),
+        );
+        const expected = shown ? branchPullRequest : null;
+        assert.deepStrictEqual(
+          [sqlShell?.branchPullRequest, memoryShell.branchPullRequest],
+          [expected, expected],
+        );
+      }),
+  );
+
+  it.effect.each([
     ["T3 Code's idle compaction", "agent", "server", undefined, true, "/compact"],
     ["compacting on return", "user", "web", "onReturn", true, "/compact"],
     ["a typed /compact", "user", "mobile", undefined, false, "/compact"],

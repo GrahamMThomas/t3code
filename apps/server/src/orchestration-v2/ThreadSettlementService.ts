@@ -111,6 +111,18 @@ type SettlementPullRequestLink = NonNullable<
   ProjectionStore.ProjectionSettlementCandidate["pullRequests"]
 >[number];
 
+/**
+ * A thread without its own worktree runs in a shared checkout, so neither its branch nor a
+ * remembered branch pull request is its own to look up or settle from.
+ */
+function withOwnBranchOnly(
+  thread: ProjectionStore.ProjectionSettlementCandidate,
+): ProjectionStore.ProjectionSettlementCandidate {
+  return thread.worktreePath === null
+    ? { ...thread, branch: null, branchPullRequest: null }
+    : thread;
+}
+
 /** When the linked pull request merged or closed, or -Infinity if it has not. */
 function linkTerminalAtMs(link: SettlementPullRequestLink): number {
   const snapshot = link.snapshot;
@@ -371,7 +383,7 @@ export const make = Effect.gen(function* () {
     if (mergedPullRequest !== null) yield* pauseQuietReads();
     const settings = yield* settingsService.getSettings;
     const automaticSettlementEnabled = autoSettlementConfigured(settings);
-    const threads = yield* projections.getSettlementCandidates(threadId);
+    const threads = (yield* projections.getSettlementCandidates(threadId)).map(withOwnBranchOnly);
     if (threads.length === 0) return;
     const projectShells = yield* projectStore.listShells();
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);

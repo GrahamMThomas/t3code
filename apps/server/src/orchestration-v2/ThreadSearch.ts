@@ -33,7 +33,10 @@ import {
   scoreThreadSearch,
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
-import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
+import {
+  ownBranchPullRequestOf,
+  threadSearchPullRequests,
+} from "@t3tools/shared/threadPullRequests";
 import {
   foldedMessageSearchText,
   indexedMessageCondition,
@@ -405,6 +408,7 @@ const OlderSettledTitleRow = Schema.Struct({
   id: ThreadId,
   title: Schema.String,
   branch: Schema.NullOr(Schema.String),
+  worktreePath: Schema.NullOr(Schema.String),
   pullRequests: Schema.NullOr(Schema.fromJsonString(Schema.Array(ThreadPullRequestLink))),
   linkedPullRequest: Schema.NullOr(Schema.fromJsonString(ThreadLinkedPullRequest)),
   branchPullRequest: Schema.NullOr(Schema.fromJsonString(ThreadLinkedPullRequest)),
@@ -469,6 +473,7 @@ export const make = Effect.gen(function* () {
         threads.thread_id AS id,
         json_extract(threads.payload_json, '$.title') AS title,
         json_extract(threads.payload_json, '$.branch') AS branch,
+        json_extract(threads.payload_json, '$.worktreePath') AS "worktreePath",
         json_extract(threads.payload_json, '$.pullRequests') AS "pullRequests",
         json_extract(threads.payload_json, '$.linkedPullRequest') AS "linkedPullRequest",
         json_extract(threads.payload_json, '$.branchPullRequest') AS "branchPullRequest",
@@ -713,7 +718,7 @@ export const make = Effect.gen(function* () {
       pullRequests: threadSearchPullRequests({
         pullRequests: row.pullRequests ?? undefined,
         linkedPullRequest: row.linkedPullRequest,
-        branchPullRequest: row.branchPullRequest,
+        branchPullRequest: ownBranchPullRequestOf(row),
       }),
       // Like the clients: what the user last wrote, else when the thread began.
       activityAt: Date.parse(row.latestUserMessageAt ?? row.createdAt),

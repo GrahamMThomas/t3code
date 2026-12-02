@@ -132,6 +132,7 @@ import {
   type ThreadHistoryPrefix,
 } from "./threadHistoryPaging.ts";
 import { routineSpan } from "@t3tools/shared/observability";
+import { ownBranchPullRequestOf } from "@t3tools/shared/threadPullRequests";
 
 export class ProjectionStoreApplyEventError extends Schema.TaggedError<ProjectionStoreApplyEventError>()(
   "ProjectionStoreApplyEventError",
@@ -1969,7 +1970,7 @@ export function threadShellFromProjection(
       : { linkedPullRequest: projection.thread.linkedPullRequest }),
     ...(projection.thread.branchPullRequest === undefined
       ? {}
-      : { branchPullRequest: projection.thread.branchPullRequest }),
+      : { branchPullRequest: ownBranchPullRequestOf(projection.thread) }),
     ...(projection.thread.issues === undefined ? {} : { issues: projection.thread.issues }),
     ...(projection.thread.workingCheckoutPath === undefined
       ? {}
@@ -2294,7 +2295,7 @@ function shellFromState(input: {
       : { linkedPullRequest: input.state.thread.linkedPullRequest }),
     ...(input.state.thread.branchPullRequest === undefined
       ? {}
-      : { branchPullRequest: input.state.thread.branchPullRequest }),
+      : { branchPullRequest: ownBranchPullRequestOf(input.state.thread) }),
     ...(input.state.thread.issues === undefined ? {} : { issues: input.state.thread.issues }),
     ...(input.state.thread.workingCheckoutPath === undefined
       ? {}

@@ -7,6 +7,17 @@ export function visibleThreadPullRequests(
   return links.filter((link) => link.source !== "stack-dismissed");
 }
 
+/**
+ * The branch pull request a thread owns. A thread without its own worktree runs in a shared
+ * checkout, so the PR found for that checkout's branch belongs to whoever opened it.
+ */
+export function ownBranchPullRequestOf(thread: {
+  readonly worktreePath: string | null;
+  readonly branchPullRequest?: ThreadLinkedPullRequest | null | undefined;
+}): ThreadLinkedPullRequest | null {
+  return thread.worktreePath === null ? null : (thread.branchPullRequest ?? null);
+}
+
 export function threadPullRequestUpdatedAtMs(link: ThreadPullRequestLink): number {
   const value = link.snapshot?.updatedAt ?? link.linkedAt;
   const ms = Date.parse(value);

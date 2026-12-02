@@ -4057,7 +4057,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: "feature/pr-links",
-        worktreePath: null,
+        worktreePath: "/worktrees/pr-links",
       });
       const snapshot = yield* orchestrator.getShellSnapshot();
       yield* orchestrator.dispatch({
@@ -4069,7 +4069,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         expected: {
           workspaceRoot: "/workspace/pr-links",
           branch: "feature/pr-links",
-          worktreePath: null,
+          worktreePath: "/worktrees/pr-links",
           linkedPullRequest: null,
           branchPullRequest: null,
         },
@@ -4169,7 +4169,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           runtimeMode: "full-access",
           interactionMode: "default",
           branch: "feature/pr-links",
-          worktreePath: null,
+          worktreePath: "/worktrees/pr-links",
         });
         const snapshot = yield* orchestrator.getShellSnapshot();
         yield* orchestrator.dispatch({
@@ -4181,7 +4181,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           expected: {
             workspaceRoot: "/workspace/repository-pr-links",
             branch: "feature/pr-links",
-            worktreePath: null,
+            worktreePath: "/worktrees/pr-links",
             linkedPullRequest: null,
             branchPullRequest: null,
           },

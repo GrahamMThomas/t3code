@@ -16,6 +16,7 @@ import {
   type ThreadPullRequestLink,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
+import { ownBranchPullRequestOf } from "@t3tools/shared/threadPullRequests";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -603,15 +604,16 @@ const make = Effect.gen(function* () {
     }
     // Status sync sets branchPullRequest later, so a PR this thread just opened counts too,
     // unless it is another branch's.
+    const ownBranchPullRequest = ownBranchPullRequestOf(thread);
     const opened =
-      thread.branchPullRequest === null || thread.branchPullRequest === undefined
+      ownBranchPullRequest === null
         ? threadPullRequestsOf(thread).findLast(
             (link) =>
               link.source === "created" &&
               (link.snapshot === null || link.snapshot.headBranch === thread.branch),
           )
         : undefined;
-    const branchPullRequest = thread.branchPullRequest ?? opened ?? null;
+    const branchPullRequest = ownBranchPullRequest ?? opened ?? null;
     const branchRepository =
       project.repositoryIdentity == null
         ? undefined

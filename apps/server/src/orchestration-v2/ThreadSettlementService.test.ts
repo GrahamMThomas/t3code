@@ -71,7 +71,8 @@ function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "full-access",
     interactionMode: "default",
-    worktreePath: null,
+    // A branch thread owns its branch only with a worktree; settlement ignores the branch otherwise.
+    worktreePath: overrides.branch == null ? null : `/worktrees/${overrides.branch}`,
     activeProviderThreadId: null,
     lineage: {
       rootThreadId: ThreadId.make("thread-1"),
@@ -2235,6 +2236,40 @@ describe("ThreadSettlementServiceV2 worker", () => {
           (yield* Ref.get(fixture.commands)).map((command) => command.threadId),
           [ThreadId.make("merged-branch")],
         );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("a thread without a worktree never settles from the shared checkout's branch PR", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([
+          makeThread("checkout-thread", {
+            branch: "merged-feature",
+            worktreePath: null,
+            branchPullRequest: {
+              projectId: PROJECT_ID,
+              repository: "Owner/Repository",
+              number: 42,
+              url: "https://example.test/owner/repository/pull/42",
+            },
+          }),
+        ]),
+        settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoSettleAfterDays: null },
+        branchPullRequest: () => Effect.succeed(makeBranchPullRequest("merged")),
+      });
+
+      yield* Effect.gen(function* () {
+        const reactor = yield* ThreadSettlementService.ThreadSettlementServiceV2;
+        yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishMerge;
+        yield* TestClock.adjust("1 minute");
+        yield* Queue.take(fixture.snapshotReads);
+        yield* reactor.drain;
+
+        assert.deepStrictEqual(yield* Ref.get(fixture.branchCalls), []);
+        assert.deepStrictEqual(yield* Ref.get(fixture.commands), []);
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

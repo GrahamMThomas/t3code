@@ -63,7 +63,8 @@ describe("ThreadPullRequestServiceV2 reads", () => {
       runtimeMode: "full-access",
       interactionMode: "default",
       branch: null,
-      worktreePath: null,
+      // Only a thread with its own worktree owns its branch's pull request.
+      worktreePath: `/workspace/worktrees/${id}`,
       activeProviderThreadId: null,
       lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
       forkedFrom: null,
@@ -513,13 +514,18 @@ describe("ThreadPullRequestServiceV2 reads", () => {
   );
 
   it.effect.each([
-    // The repositories are the project's own checkouts, each on whatever branch it is on.
-    { name: "in the project folder", checkouts: "/workspace/wrapper", branch: null },
+    // The repositories are the project's own checkouts, shared with whoever else works there.
+    { name: "in the project folder", checkouts: "/workspace/wrapper", branch: null, links: false },
     // The repositories are the thread's worktrees; `web` stands for a checkout off its branch.
-    { name: "in a task folder", checkouts: "/worktrees/wrapper/task", branch: "feature/api" },
+    {
+      name: "in a task folder",
+      checkouts: "/worktrees/wrapper/task",
+      branch: "feature/api",
+      links: true,
+    },
   ])(
-    "links the open pull request of each tracked repository a thread $name changed",
-    ({ checkouts, branch }) =>
+    "links tracked repository pull requests only for a thread $name with its own worktree",
+    ({ checkouts, branch, links }) =>
       Effect.scoped(
         Effect.gen(function* () {
           let thread: OrchestrationV2ThreadShell = {
@@ -543,18 +549,24 @@ describe("ThreadPullRequestServiceV2 reads", () => {
           const activation = yield* Deferred.make<void>();
           const domainEvents = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
           const lookedUp = yield* Queue.unbounded<void>();
+          const threadRead = yield* Deferred.make<void>();
           const lookups: Array<{ readonly cwd: string; readonly branch: string }> = [];
           const dispatched: Array<OrchestrationV2ServerCommand> = [];
           const dependencies = Layer.mergeAll(
             Layer.mock(Orchestrator.OrchestratorV2)({
               streamDomainEvents: Stream.fromQueue(domainEvents),
-              getPullRequestSnapshot: () =>
-                Effect.sync(() => ({
-                  schemaVersion: 2,
-                  snapshotSequence: 1,
-                  threads: [thread],
-                  archivedThreads: [],
-                })),
+              getPullRequestSnapshot: (options) =>
+                Effect.as(
+                  options !== undefined && "threadId" in options
+                    ? Deferred.succeed(threadRead, undefined)
+                    : Effect.void,
+                  {
+                    schemaVersion: 2 as const,
+                    snapshotSequence: 1,
+                    threads: [thread],
+                    archivedThreads: [],
+                  },
+                ),
               // The thread changed api and web, and a folder the project no longer tracks.
               getCheckpointContext: () =>
                 Effect.succeed({
@@ -633,6 +645,13 @@ describe("ThreadPullRequestServiceV2 reads", () => {
               threadId: thread.id,
             } as OrchestrationV2DomainEvent;
             yield* Queue.offer(domainEvents, turnEnd);
+            if (!links) {
+              yield* Deferred.await(threadRead);
+              yield* service.drain;
+              expect(lookups).toEqual([]);
+              expect(dispatched).toEqual([]);
+              return;
+            }
             yield* Queue.take(lookedUp);
             yield* service.drain;
 
@@ -1023,14 +1042,9 @@ describe("ThreadPullRequestServiceV2 reads", () => {
       }),
   );
 
-  it.effect.each([
-    { state: "closed", sameBranch: false },
-    { state: "merged", sameBranch: false },
-    { state: "closed", sameBranch: true },
-    { state: "merged", sameBranch: true },
-  ] as const)(
-    "restores a $state automatic PR only for its own branch (sameBranch=$sameBranch)",
-    ({ state, sameBranch }) =>
+  it.effect.each([{ state: "open" }, { state: "merged" }] as const)(
+    "leaves a no-worktree thread's remembered $state branch PR alone and looks nothing up",
+    ({ state }) =>
       Effect.gen(function* () {
         const savedReference = {
           projectId: ProjectId.make("project-1"),
@@ -1041,6 +1055,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
         const thread = {
           ...threadShell("branch-pr-thread"),
           branch: "main",
+          worktreePath: null,
           branchPullRequest: savedReference,
           linkedPullRequest: savedReference,
         };
@@ -1056,6 +1071,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
         const activation = yield* Deferred.make<void>();
         const sweepStarted = yield* Deferred.make<void>();
         const commands: Array<OrchestrationV2ServerCommand> = [];
+        let branchLookups = 0;
         let snapshotThread: unknown;
         const dependencies = Layer.mergeAll(
           Layer.mock(Orchestrator.OrchestratorV2)({
@@ -1104,16 +1120,20 @@ describe("ThreadPullRequestServiceV2 reads", () => {
             getShell: () => Effect.succeedSome(project),
           }),
           Layer.mock(GitManager.GitManager)({
-            branchPullRequest: () => Effect.succeed(null),
+            branchPullRequest: () =>
+              Effect.sync(() => {
+                branchLookups += 1;
+                return null;
+              }),
           }),
           Layer.mock(PullRequestService.PullRequestService)({
             summary: () =>
               Effect.succeed({
                 ...savedReference,
                 provider: SourceControlProviderKind.make("github"),
-                title: "Previous branch work",
+                title: "Checkout branch work",
                 state,
-                headBranch: sameBranch ? thread.branch : "feature/previous-work",
+                headBranch: thread.branch,
                 baseBranch: "release",
                 updatedAt: "2026-09-19T00:00:00.000Z",
               }),
@@ -1150,25 +1170,9 @@ describe("ThreadPullRequestServiceV2 reads", () => {
         }).pipe(Effect.provide(dependencies));
 
         expect(snapshotThread).toHaveProperty("createdAt", NOW);
-        if (sameBranch) {
-          expect(commands).toEqual([]);
-        } else {
-          expect(commands).toHaveLength(1);
-          expect(commands[0]).toMatchObject({
-            type: "thread.pull-request.sync",
-            threadId: thread.id,
-            snapshotSequence: 7,
-            expected: {
-              workspaceRoot: project.workspaceRoot,
-              branch: thread.branch,
-              worktreePath: thread.worktreePath,
-              linkedPullRequest: savedReference,
-              branchPullRequest: savedReference,
-            },
-            branchPullRequest: null,
-          });
-          expect(commands[0]).not.toHaveProperty("linkedPullRequest");
-        }
+        // The shared checkout's branch is not this thread's: no lookup, no relink, no rewrite.
+        expect(branchLookups).toBe(0);
+        expect(commands).toEqual([]);
       }),
   );
 

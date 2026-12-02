@@ -78,6 +78,7 @@ const thread = (
     readonly settledAt?: DateTime.Utc;
     readonly linkedPullRequest?: ThreadLinkedPullRequest;
     readonly branchPullRequest?: ThreadLinkedPullRequest;
+    readonly worktreePath?: string;
   } = {},
 ): OrchestrationV2DomainEvent => ({
   id: EventId.make(`created:${threadId}`),
@@ -96,7 +97,7 @@ const thread = (
     runtimeMode: "full-access",
     interactionMode: "default",
     branch: null,
-    worktreePath: null,
+    worktreePath: overrides.worktreePath ?? null,
     linkedPullRequest: overrides.linkedPullRequest ?? null,
     branchPullRequest: overrides.branchPullRequest ?? null,
     activeProviderThreadId: null,
@@ -1276,7 +1277,7 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
     }),
   );
 
-  it.effect("matches the branch and linked pull requests, like the palette", () =>
+  it.effect("matches the owned branch and linked pull requests, like the palette", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const search = yield* ThreadSearch.ThreadSearch;
@@ -1290,12 +1291,20 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
       });
       const branch = ThreadId.make("thread:heron-branch");
       const linked = ThreadId.make("thread:heron-linked");
+      const checkout = ThreadId.make("thread:heron-checkout");
       yield* Effect.forEach(
         [
           thread(branch, project, {
             title: "Heron",
             settledAt: at(10),
+            worktreePath: "/worktrees/heron",
             branchPullRequest: pullRequest(4101),
+          }),
+          // Without a worktree, the branch pull request is the shared checkout's.
+          thread(checkout, project, {
+            title: "Heron",
+            settledAt: at(10),
+            branchPullRequest: pullRequest(4303),
           }),
           thread(linked, project, {
             title: "Heron",
@@ -1314,6 +1323,7 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
         });
       assert.deepEqual(yield* find("#4101"), [branch]);
       assert.deepEqual(yield* find("acme/heron#4202"), [linked]);
+      assert.deepEqual(yield* find("#4303"), []);
     }),
   );
 });
