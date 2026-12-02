@@ -92,11 +92,12 @@ export const BeadsTicketDependency = Schema.Struct({
 });
 export type BeadsTicketDependency = typeof BeadsTicketDependency.Type;
 
-/** `bd show <id> --json --brief-deps`, keeping only what the viewer shows. */
+/** `bd show <id> --json --brief-deps`, keeping what the viewer and ticket linking use. */
 export const BeadsTicketDetail = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   status: Schema.String,
+  external_ref: OptionalText,
   priority: Schema.optional(Schema.Number),
   issue_type: Schema.optional(Schema.String),
   labels: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
