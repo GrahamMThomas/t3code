@@ -170,6 +170,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
+import { resolveWorkingCheckout } from "../../vcs/checkoutRoots.ts";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
 import {
   claudeProgramReader,
@@ -2604,6 +2605,7 @@ export function makeClaudeQueryOptions(input: {
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
+  readonly onCwdChanged?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2769,13 +2771,16 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(deviceInstructions || input.onStop !== undefined
+    ...(deviceInstructions || input.onStop !== undefined || input.onCwdChanged !== undefined
       ? {
           hooks: {
             ...(deviceInstructions
               ? { SubagentStart: [{ hooks: [subagentDeviceInstructions] }] }
               : {}),
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.onCwdChanged === undefined
+              ? {}
+              : { CwdChanged: [{ hooks: [input.onCwdChanged] }] }),
           },
         }
       : {}),
@@ -13970,6 +13975,28 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 return pendingWake !== undefined && (yield* pendingWake) ? { continue: false } : {};
               }),
             );
+          const launchCwd = turnInput.runtimePolicy.cwd;
+          const reportWorkingCheckout = (cwd: string) =>
+            launchCwd === null
+              ? Effect.void
+              : resolveWorkingCheckout({ cwd, launchCwd }).pipe(
+                  Effect.provideService(FileSystem.FileSystem, fileSystem),
+                  Effect.provideService(Path.Path, path),
+                  Effect.flatMap((workingCheckoutPath) =>
+                    workingCheckoutPath === null
+                      ? Effect.void
+                      : emitProviderEvent({
+                          type: "thread_working_checkout.updated",
+                          driver: CLAUDE_PROVIDER,
+                          threadId: turnInput.threadId,
+                          workingCheckoutPath,
+                        }),
+                  ),
+                );
+          const onCwdChanged: HookCallback = (hookInput) =>
+            hookInput.hook_event_name === "CwdChanged"
+              ? runPromise(reportWorkingCheckout(hookInput.new_cwd).pipe(Effect.as({})))
+              : Promise.resolve({});
           const mcpOverrides = claudeMcpQueryOverrides({
             mcpSession,
             readOnlySandbox:
@@ -14198,6 +14225,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             onUserDialog,
             onElicitation,
             onStop,
+            onCwdChanged,
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
@@ -14391,10 +14419,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     ),
                   );
                   const reportedCwd = turnInput.runtimePolicy.cwd;
-                  if (!firstInit || reportedCwd === null || !adapterOptions.onSessionInit) {
-                    return handled;
-                  }
-                  return adapterOptions.onSessionInit(reportedCwd).pipe(Effect.andThen(handled));
+                  if (!firstInit || reportedCwd === null) return handled;
+                  // A new process's shell starts in the launch folder.
+                  return reportWorkingCheckout(reportedCwd).pipe(
+                    Effect.andThen(adapterOptions.onSessionInit?.(reportedCwd) ?? Effect.void),
+                    Effect.andThen(handled),
+                  );
                 }),
               ),
             ),

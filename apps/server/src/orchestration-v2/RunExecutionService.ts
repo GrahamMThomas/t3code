@@ -462,6 +462,7 @@ export function routeProviderEvent(
       ];
     }
     case "thread_model_selection.updated":
+    case "thread_working_checkout.updated":
       return [event.threadId === input.threadId, state];
     case "provider_thread.updated": {
       const belongs =

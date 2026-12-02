@@ -12,6 +12,7 @@ import { parse as parseYamlDocument } from "yaml";
 
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 
+import { findRepositoryRoot } from "../../vcs/checkoutRoots.ts";
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeResetCredits.ts";
 
 type ClaudeSkillScope = "user" | "project";
@@ -165,28 +166,6 @@ function claudeSettingsPaths(
     ...claudeManagedSettingsPaths(path, platform, environment),
   ];
 }
-
-// Untraced: skill discovery resolves every distinct plugin project path, too often for spans.
-const findRepositoryRoot = Effect.fnUntraced(function* (
-  cwd: string,
-): Effect.fn.Return<string | undefined, never, FileSystem.FileSystem | Path.Path> {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  let current = path.resolve(cwd);
-  while (true) {
-    const isRoot = yield* fileSystem
-      .exists(path.join(current, ".git"))
-      .pipe(Effect.orElseSucceed(() => false));
-    if (isRoot) {
-      return current;
-    }
-    const parent = path.dirname(current);
-    if (parent === current) {
-      return undefined;
-    }
-    current = parent;
-  }
-});
 
 const findPluginRepositoryRoot = Effect.fnUntraced(function* (cwd: string) {
   const fileSystem = yield* FileSystem.FileSystem;

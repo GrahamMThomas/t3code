@@ -2317,6 +2317,43 @@ layer("ProviderEventIngestorV2", (it) => {
     }),
   );
 
+  it.effect("records the agent's working checkout on the thread shell without activity", () =>
+    Effect.gen(function* () {
+      const now = yield* DateTime.now;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const ingestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const rootEvent = yield* threadCreatedEvent(now);
+      yield* eventSink.write({ events: [rootEvent] });
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId: rootEvent.threadId,
+      });
+      const ingest = (workingCheckoutPath: string) =>
+        ingestor.ingestNormalized({
+          providerSessionId,
+          providerInstanceId: modelSelection.instanceId,
+          threadId: rootEvent.threadId,
+          event: {
+            type: "thread_working_checkout.updated",
+            driver: CODEX_DRIVER,
+            threadId: rootEvent.threadId,
+            workingCheckoutPath,
+          },
+        });
+      const before = yield* projectionStore.getThread(rootEvent.threadId);
+      assert.deepEqual(
+        (yield* ingest("/repo/slots/1")).map((stored) => stored.event.type),
+        ["thread.working-checkout-updated"],
+      );
+      const shell = yield* projectionStore.getThreadShell(rootEvent.threadId);
+      assert.strictEqual(shell?.workingCheckoutPath, "/repo/slots/1");
+      assert.deepEqual(shell?.updatedAt, before.updatedAt);
+      assert.deepEqual(yield* ingest("/repo/slots/1"), []);
+    }),
+  );
+
   it.effect(
     "recovers a missing Claude child once and preserves saved metadata on later recovery",
     () =>

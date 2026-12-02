@@ -4576,6 +4576,81 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
+  it.effect("reports the checkout of the thread's repo the agent's shell enters", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-checkout-" });
+      // A main checkout, a linked worktree of it, and an unrelated folder, laid out as git does.
+      const main = `${root}/main`;
+      const slot = `${root}/slot`;
+      yield* fileSystem.makeDirectory(`${main}/.git/worktrees/slot`, { recursive: true });
+      yield* fileSystem.writeFileString(`${main}/.git/worktrees/slot/commondir`, "../..\n");
+      yield* fileSystem.makeDirectory(`${slot}/apps`, { recursive: true });
+      yield* fileSystem.writeFileString(`${slot}/.git`, `gitdir: ${main}/.git/worktrees/slot\n`);
+      yield* fileSystem.makeDirectory(`${root}/elsewhere`);
+      const harness = yield* makeWakeHarness;
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: DateTime.makeUnsafe(0),
+          attemptId: RunAttemptId.make("working-checkout"),
+          text: "Work in the slot",
+          attachments: [],
+          runtimePolicy: { ...CLAUDE_TEST_RUNTIME_POLICY, cwd: main },
+        }),
+      );
+      yield* harness.offerAndWait(
+        claudeSdkFrame({
+          type: "system",
+          subtype: "init",
+          cwd: main,
+          session_id: WAKE_NATIVE_SESSION,
+          uuid: "00000000-0000-4000-8000-000000000711",
+        }),
+      );
+      const cd = (newCwd: string) =>
+        Effect.promise(() =>
+          Promise.all(
+            (harness.getOpenedOptions()?.hooks?.CwdChanged ?? []).flatMap((matcher) =>
+              matcher.hooks.map((hook) =>
+                hook(
+                  {
+                    hook_event_name: "CwdChanged",
+                    old_cwd: main,
+                    new_cwd: newCwd,
+                    session_id: WAKE_NATIVE_SESSION,
+                    transcript_path: "/transcript.jsonl",
+                    cwd: newCwd,
+                  },
+                  undefined,
+                  { signal: new AbortController().signal },
+                ),
+              ),
+            ),
+          ),
+        );
+      yield* cd(`${slot}/apps`);
+      yield* cd(`${root}/elsewhere`);
+      assert.deepEqual(
+        harness.events.flatMap((event) =>
+          event.type === "thread_working_checkout.updated" ? [event.workingCheckoutPath] : [],
+        ),
+        [main, slot],
+      );
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
   it.effect("reports connecting while a process's first API request is unanswered", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarnessWithOptions({

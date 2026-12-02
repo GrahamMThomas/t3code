@@ -131,6 +131,13 @@ export const ProviderAdapterV2Event = Schema.Union([
       Schema.Struct({ id: Schema.String, from: Schema.String, to: Schema.String }),
     ),
   }),
+  /** The agent's shell entered a checkout of the thread's repo; the path is that checkout's root. */
+  Schema.Struct({
+    type: Schema.Literal("thread_working_checkout.updated"),
+    driver: ProviderDriverKind,
+    threadId: ThreadId,
+    workingCheckoutPath: Schema.String,
+  }),
   Schema.Struct({
     type: Schema.Literal("provider_turn.updated"),
     driver: ProviderDriverKind,

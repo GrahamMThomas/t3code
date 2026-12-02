@@ -163,6 +163,8 @@ export interface EnvironmentThreadShell {
   readonly interactionMode: OrchestrationV2ThreadShell["interactionMode"];
   readonly branch: string | null;
   readonly worktreePath: string | null;
+  /** Root of the checkout the agent's shell is in; null until Claude reports one. */
+  readonly workingCheckoutPath: string | null;
   readonly lineage: OrchestrationV2ThreadShell["lineage"];
   readonly forkedFrom: OrchestrationV2ThreadShell["forkedFrom"];
   readonly linkOrigin: OrchestrationV2ThreadShell["linkOrigin"] | null;
@@ -315,6 +317,7 @@ export function presentThreadShell(
     interactionMode: thread.interactionMode,
     branch: thread.branch,
     worktreePath: thread.worktreePath,
+    workingCheckoutPath: thread.workingCheckoutPath ?? null,
     pullRequests: threadPullRequestsOf(thread),
     tickets: thread.tickets ?? [],
     linkedPullRequest: thread.linkedPullRequest ?? null,

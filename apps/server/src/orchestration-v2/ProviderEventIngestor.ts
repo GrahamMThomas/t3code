@@ -528,6 +528,24 @@ export const layer: Layer.Layer<
                 }),
               ];
             }
+            case "thread_working_checkout.updated": {
+              const { workingCheckoutPath } = input.event;
+              const thread = yield* projections.getThread(input.event.threadId).pipe(
+                Effect.catchTags({
+                  ProjectionStoreThreadNotFoundError: () => Effect.succeed(null),
+                }),
+              );
+              if (thread === null || thread.workingCheckoutPath === workingCheckoutPath) return [];
+              // A cd is not thread activity, so updatedAt stays.
+              return [
+                yield* makeDomainEvent(input, {
+                  type: "thread.working-checkout-updated",
+                  threadId: thread.id,
+                  payload: { ...thread, workingCheckoutPath },
+                  occurredAt: yield* DateTime.now,
+                }),
+              ];
+            }
             case "provider_session.updated":
               return [
                 yield* makeDomainEvent(input, {
@@ -919,7 +937,8 @@ export const layer: Layer.Layer<
               (effect) =>
                 input.event.type === "app_thread.created"
                   ? threadCommands.withLock(input.event.appThread.id, effect)
-                  : input.event.type === "thread_model_selection.updated"
+                  : input.event.type === "thread_model_selection.updated" ||
+                      input.event.type === "thread_working_checkout.updated"
                     ? threadCommands.withLock(input.event.threadId, effect)
                     : effect,
             ),
