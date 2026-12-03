@@ -132,6 +132,7 @@ import {
 import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
 import { projectScriptCwd, resolveProjectScripts } from "@t3tools/shared/projectScripts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveLiveCheckout } from "@t3tools/shared/workingCheckout";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
@@ -1766,7 +1767,8 @@ export default function ChatView(props: ChatViewProps) {
     turnDiffSummaries.at(-1)?.completedAt ?? null,
   );
 
-  const gitStatusCwd = activeThread?.worktreePath ?? gitCwd;
+  const liveCheckout = resolveLiveCheckout({ thread: activeThread, project: activeProject });
+  const gitStatusCwd = liveCheckout.cwd;
   const gitStatusAtom =
     gitStatusCwd === null
       ? null
@@ -2419,14 +2421,16 @@ export default function ChatView(props: ChatViewProps) {
       ? (draftThread?.worktreeRepositories ?? rememberedWorktreeRepositories)
       : undefined,
   }).strategyRepositories;
-  const localCheckoutBranchMismatch = isServerThread
-    ? resolveLocalCheckoutBranchMismatch({
-        effectiveEnvMode: envMode,
-        activeWorktreePath,
-        activeThreadBranch,
-        currentGitBranch: gitStatusQuery.data?.refName ?? null,
-      })
-    : null;
+  // Status then reads the agent's checkout, not the thread's, so a branch there is no mismatch.
+  const localCheckoutBranchMismatch =
+    isServerThread && !liveCheckout.followsAgent
+      ? resolveLocalCheckoutBranchMismatch({
+          effectiveEnvMode: envMode,
+          activeWorktreePath,
+          activeThreadBranch,
+          currentGitBranch: gitStatusQuery.data?.refName ?? null,
+        })
+      : null;
   const publishComposerOverlayHeight = (height: number) => {
     const nextHeight = Math.ceil(height);
     if (nextHeight <= 0) return;
@@ -4163,6 +4167,7 @@ export default function ChatView(props: ChatViewProps) {
                     )
                   }
                   gitCwd={gitCwd}
+                  liveGitCwd={gitStatusCwd}
                   workspaceMutationId={workspaceRevision.revision}
                   isGitRepo={isGitRepo}
                   offersWorkspaceModes={workspaceModesOffered}

@@ -313,7 +313,10 @@ export function resolveBranchTriggerLabel(
 export function resolveBranchToolbarPrBranch(input: {
   activeThreadBranch: string | null;
   resolvedActiveBranch: string | null;
+  /** The toolbar shows the agent's working checkout, whose branch is what the thread is on now. */
+  showsWorkingCheckout: boolean;
 }): string | null {
+  if (input.showsWorkingCheckout) return input.resolvedActiveBranch;
   return input.activeThreadBranch === input.resolvedActiveBranch ? input.activeThreadBranch : null;
 }
 

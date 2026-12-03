@@ -89,15 +89,17 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     selectedThread?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
-  const canChangeThreadBranch = canWriteSourceControl && canOperateThread;
+  const threadWorktree = useSelectedThreadWorktree();
+  // The agent's checkout is not the thread's: switching there would move the agent's branch.
+  const followsAgent = threadWorktree.liveCheckoutFollowsAgent;
+  const canChangeThreadBranch = canWriteSourceControl && canOperateThread && !followsAgent;
   // Only the thread's own folder has a branch the thread records, which takes operating the thread.
   const followsThreadBranch = repository === undefined;
   const canCreateFeatureBranch = followsThreadBranch
     ? canChangeThreadBranch
     : canWriteSourceControl;
-  const threadWorktree = useSelectedThreadWorktree();
   const { selectedThreadWorktreePath } = threadWorktree;
-  const selectedThreadCwd = repository?.cwd ?? threadWorktree.selectedThreadCwd;
+  const selectedThreadCwd = repository?.cwd ?? threadWorktree.liveGitCwd;
   const runStackedAction = useAtomCommand(
     vcsActionManager.runStackedAction({
       environmentId: selectedThread?.environmentId ?? null,
@@ -203,7 +205,8 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
       !readEnvironmentScope(selectedThread.environmentId, AuthSourceControlWriteScope) ||
       (options?.changesThreadBranch === true &&
         followsThreadBranch &&
-        !readEnvironmentScope(selectedThread.environmentId, AuthOrchestrationOperateScope))
+        (followsAgent ||
+          !readEnvironmentScope(selectedThread.environmentId, AuthOrchestrationOperateScope)))
     ) {
       return null;
     }

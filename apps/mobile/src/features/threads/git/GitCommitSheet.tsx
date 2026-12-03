@@ -40,7 +40,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
   const navigation = useNavigation();
   const { selectedThread } = useThreadSelection();
   const threadWorktree = useSelectedThreadWorktree();
-  const selectedThreadCwd = repository?.cwd ?? threadWorktree.selectedThreadCwd;
+  const selectedThreadCwd = repository?.cwd ?? threadWorktree.liveGitCwd;
   const gitState = useSelectedThreadGitState(repository);
   const gitActions = useSelectedThreadGitActions(repository);
   const { canWriteSourceControl, canCreateFeatureBranch } = gitActions;

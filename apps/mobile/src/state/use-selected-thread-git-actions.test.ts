@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   statusRefreshes: 0,
   readRefs: vi.fn(),
   cachedRefs: [] as VcsListRefsResult["refs"],
+  agentCheckout: null as string | null,
 }));
 
 vi.mock("react", () => ({
@@ -49,6 +50,9 @@ vi.mock("./use-selected-thread-worktree", () => ({
   useSelectedThreadWorktree: () => ({
     selectedThreadCwd: "/repo",
     selectedThreadWorktreePath: null,
+    liveGitCwd: state.agentCheckout ?? "/repo",
+    liveCheckoutLocation: null,
+    liveCheckoutFollowsAgent: state.agentCheckout !== null,
   }),
 }));
 vi.mock("./queries", () => ({
@@ -148,6 +152,20 @@ describe("thread Git mutation permissions", () => {
     state.results = [];
     state.afterGitAction = undefined;
     state.statusRefreshes = 0;
+    state.agentCheckout = null;
+  });
+
+  it("acts in the agent's slot but never switches its branch", async () => {
+    state.scopes.add(AuthOrchestrationOperateScope);
+    state.agentCheckout = "/slots/1/repo";
+    const actions = useSelectedThreadGitActions();
+    expect(actions.canChangeThreadBranch).toBe(false);
+    expect(await actions.onCheckoutSelectedThreadBranch("feature")).toBeNull();
+    await actions.onRunSelectedThreadGitAction({ action: "commit" });
+    expect(state.branch).toBe("main");
+    expect(state.commits).toBe(1);
+    expect(state.actionCwds).toEqual(["/slots/1/repo"]);
+    expect(state.metadataRequests).toEqual([]);
   });
 
   it.each([false, true])(

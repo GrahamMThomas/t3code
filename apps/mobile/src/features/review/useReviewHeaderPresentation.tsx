@@ -8,6 +8,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { ReviewSectionItem } from "./reviewModel";
 import type { AppBarMenuItem, AppBarMenu } from "../../components/ui/AppBar.types";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
+import type { WorkingCheckoutLocation } from "@t3tools/shared/workingCheckout";
 
 interface ReviewHeaderPresentation {
   readonly title: string;
@@ -24,6 +25,7 @@ export function useReviewHeaderPresentation(props: {
   readonly subtitle: string;
   readonly androidSubtitle: string;
   readonly selectedThreadCwd: string | null;
+  readonly checkoutLocation: WorkingCheckoutLocation | null;
   readonly selectedSection: ReviewSectionItem | null;
   readonly onRefresh: () => Promise<void>;
 }): ReviewHeaderPresentation {
@@ -47,6 +49,7 @@ export function useReviewHeaderPresentation(props: {
     currentBranch: selectedThread?.branch ?? null,
     tracksRepositories: (selectedThreadProject?.trackedFolders?.length ?? 0) > 0,
     gitStatus: gitStatusQuery.data,
+    checkoutLocation: props.checkoutLocation,
     gitOperationLabel: gitState.gitOperationLabel,
     onPull: gitActions.onPullSelectedThreadBranch,
     onRunAction: gitActions.onRunSelectedThreadGitAction,

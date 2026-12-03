@@ -18,7 +18,7 @@ vi.mock("./use-thread-selection", () => ({
   }),
 }));
 vi.mock("./use-selected-thread-worktree", () => ({
-  useSelectedThreadWorktree: () => ({ selectedThreadCwd: harness.cwd }),
+  useSelectedThreadWorktree: () => ({ selectedThreadCwd: harness.cwd, liveGitCwd: harness.cwd }),
 }));
 vi.mock("./use-vcs-action-state", () => ({
   useVcsActionState: () => ({ currentLabel: null }),

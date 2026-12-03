@@ -17,7 +17,7 @@ export function useSelectedThreadGitState(repository?: GitRepositoryTarget) {
   const messages = useMessages();
   const { selectedThread } = useThreadSelection();
   const threadWorktree = useSelectedThreadWorktree();
-  const selectedThreadCwd = repository?.cwd ?? threadWorktree.selectedThreadCwd;
+  const selectedThreadCwd = repository?.cwd ?? threadWorktree.liveGitCwd;
 
   const selectedThreadGitTarget = {
     environmentId: selectedThread?.environmentId ?? null,

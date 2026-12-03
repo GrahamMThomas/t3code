@@ -219,6 +219,7 @@ function Panel({
         showOpenInPicker={false}
         openInShortcutEnabled={false}
         gitCwd={state.folder}
+        liveGitCwd={state.folder}
         workspaceMutationId={null}
         isGitRepo={false}
         offersWorkspaceModes={false}

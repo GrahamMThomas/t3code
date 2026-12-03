@@ -53,7 +53,7 @@ export function GitConfirmSheet(props: GitConfirmSheetProps) {
   const { canWriteSourceControl, canCreateFeatureBranch } = gitActions;
   const { selectedThread, selectedThreadProject } = useThreadSelection();
   const threadWorktree = useSelectedThreadWorktree();
-  const selectedThreadCwd = repository?.cwd ?? threadWorktree.selectedThreadCwd;
+  const selectedThreadCwd = repository?.cwd ?? threadWorktree.liveGitCwd;
   // The Git controls that opened this sheet already hold the checkout's status subscription.
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null

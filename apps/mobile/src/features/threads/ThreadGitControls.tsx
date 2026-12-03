@@ -30,6 +30,8 @@ import {
   type TerminalMenuSession,
 } from "../terminal/terminalMenu";
 import { projectScriptMenuLabel } from "@t3tools/shared/projectScriptsCopy";
+import type { WorkingCheckoutLocation } from "@t3tools/shared/workingCheckout";
+import { workingCheckoutLabel } from "@t3tools/shared/workingCheckoutCopy";
 import { compactMenuBranchLabel } from "./ThreadGitControls.logic";
 
 function compactMenuStatus(gitStatus: VcsStatusResult | null, resolve: MessageResolver): string {
@@ -94,6 +96,8 @@ export type ThreadGitMenuProps = {
   /** The project tracks repositories besides its folder, which then need not be one itself. */
   readonly tracksRepositories?: boolean;
   readonly gitStatus: VcsStatusResult | null;
+  /** Where the agent is working, when its provider reports it. */
+  readonly checkoutLocation?: WorkingCheckoutLocation | null;
   readonly gitOperationLabel: string | null;
   readonly onOpenFilesInspector?: () => void;
   readonly onOpenGitInspector?: () => void;
@@ -367,7 +371,14 @@ export function useThreadGitMenuDefinition(props: ThreadGitMenuProps): AppBarMen
               title: compactMenuBranchLabel(model.currentBranchLabel),
               icon: "point.topleft.down.curvedto.point.bottomright.up",
               disabled: true,
-              subtitle: compactMenuStatus(props.gitStatus, messages),
+              subtitle: [
+                props.checkoutLocation
+                  ? workingCheckoutLabel(props.checkoutLocation, messages)
+                  : null,
+                compactMenuStatus(props.gitStatus, messages),
+              ]
+                .filter(Boolean)
+                .join(" · "),
               onPress: () => {},
             },
             {

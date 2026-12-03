@@ -50,6 +50,7 @@ import {
 } from "../diffPanelStore";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
+import { resolveLiveCheckout } from "@t3tools/shared/workingCheckout";
 import { useHideTestFiles } from "./diffs/useHideTestFiles";
 import { useRenderedAppearance } from "../hooks/useTheme";
 import { useStableCallback } from "../hooks/useStableCallback";
@@ -275,7 +276,9 @@ export default function DiffPanel({
         }
       : null,
   );
-  const activeCwd = activeThread?.worktreePath ?? activeProject?.workspaceRoot;
+  const liveCheckout = resolveLiveCheckout({ thread: activeThread, project: activeProject });
+  // Git scopes and file links read where the agent works; checkpoint turn diffs stay as recorded.
+  const activeCwd = liveCheckout.cwd ?? undefined;
   const serverConfig = useAtomValue(
     serverEnvironment.configValueAtom(activeThread?.environmentId ?? null),
   );
@@ -295,7 +298,9 @@ export default function DiffPanel({
   );
   const activeRepositoryRoot =
     gitStatusQuery.data?.workingTree.rootPath ??
-    (activeThread?.worktreePath ? undefined : activeProject?.repositoryIdentity?.rootPath);
+    (activeThread?.worktreePath || liveCheckout.location !== null
+      ? undefined
+      : activeProject?.repositoryIdentity?.rootPath);
   const storedDiffSelection = useDiffPanelStore((state) =>
     selectThreadDiffPanelSelection(state.byThreadKey, routeThreadRef),
   );

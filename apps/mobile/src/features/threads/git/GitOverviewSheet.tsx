@@ -99,7 +99,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const repositoryParams = gitRepositoryRouteParams(repository);
   const threadWorktree = useSelectedThreadWorktree();
   const { selectedThreadWorktreePath } = threadWorktree;
-  const selectedThreadCwd = repository?.cwd ?? threadWorktree.selectedThreadCwd;
+  const selectedThreadCwd = repository?.cwd ?? threadWorktree.liveGitCwd;
   const threadRef = { environmentId, threadId };
   const pinnedRepositories = useThreadRepositoryPins(threadRef);
   const isPinnedRepository =
@@ -390,7 +390,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         <ThreadRepositoryRows
           threadRef={threadRef}
           projectId={selectedThreadProject.id}
-          threadCwd={selectedThreadCwd}
+          threadCwd={threadWorktree.selectedThreadCwd}
           taskFolder={taskFolder}
           reachesTracked={reachesTracked}
           onTaskFolderChange={taskFolderQuery.refresh}

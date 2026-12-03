@@ -299,6 +299,14 @@
       "types": "./src/threadPullRequests.ts",
       "import": "./src/threadPullRequests.ts"
     },
+    "./workingCheckout": {
+      "types": "./src/workingCheckout.ts",
+      "import": "./src/workingCheckout.ts"
+    },
+    "./workingCheckoutCopy": {
+      "types": "./src/workingCheckoutCopy.ts",
+      "import": "./src/workingCheckoutCopy.ts"
+    },
     "./composerTrigger": {
       "types": "./src/composerTrigger.ts",
       "import": "./src/composerTrigger.ts"
