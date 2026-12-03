@@ -2677,6 +2677,7 @@
   "6cfab7c3114eeb77": "{term, select, mr {MR gemergt} cr {Änderungsanfrage gemergt} other {PR gemergt}}",
   "cc12a94ad6235f72": "{term, select, mr {MR #{number} – Gemergt} cr {Änderungsanfrage #{number} – Gemergt} other {PR #{number} – Gemergt}}",
   "55f4078f7fe8e597": "{term, select, mr {MR #{number}, Status ausstehend} cr {Änderungsanfrage #{number}, Status ausstehend} other {PR #{number}, Status ausstehend}}",
+  "44f7a5e8e632b4ee": "{lead} · {review}",
   "3260b22f72f7effb": "{tooltipLead}: {title}",
   "feac8e54b30c5a03": "Terminal-Prozess läuft",
   "fc2c9a91f498ad6b": "{count, plural, one {{count} Terminal-Prozess läuft. Terminal öffnen} other {{count} Terminal-Prozesse laufen. Terminal öffnen}}",

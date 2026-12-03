@@ -2674,6 +2674,7 @@
   "6cfab7c3114eeb77": "{term, select, mr {MR マージ済み} cr {変更リクエストマージ済み} other {PR マージ済み}}",
   "cc12a94ad6235f72": "{term, select, mr {MR #{number} - マージ済み} cr {変更リクエスト #{number} - マージ済み} other {PR #{number} - マージ済み}}",
   "55f4078f7fe8e597": "{term, select, mr {MR #{number}、ステータス保留中} cr {変更リクエスト #{number}、ステータス保留中} other {PR #{number}、ステータス保留中}}",
+  "44f7a5e8e632b4ee": "{lead} · {review}",
   "3260b22f72f7effb": "{tooltipLead}: {title}",
   "feac8e54b30c5a03": "ターミナルのプロセスが実行中",
   "fc2c9a91f498ad6b": "{count, plural, other {{count} 個のターミナルプロセスが実行中。ターミナルを開く}}",

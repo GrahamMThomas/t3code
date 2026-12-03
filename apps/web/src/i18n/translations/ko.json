@@ -2675,6 +2675,7 @@
   "6cfab7c3114eeb77": "{term, select, mr {MR} cr {변경 요청} other {PR}} 병합됨",
   "cc12a94ad6235f72": "{term, select, mr {MR} cr {변경 요청} other {PR}} #{number} - 병합됨",
   "55f4078f7fe8e597": "{term, select, mr {MR} cr {변경 요청} other {PR}} #{number}, 상태 대기 중",
+  "44f7a5e8e632b4ee": "{lead} · {review}",
   "3260b22f72f7effb": "{tooltipLead}: {title}",
   "feac8e54b30c5a03": "터미널 프로세스 실행 중",
   "fc2c9a91f498ad6b": "{count, plural, other {터미널 프로세스 {count}개 실행 중. 터미널 열기}}",

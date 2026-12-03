@@ -9,6 +9,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import {
   resolveEnvironmentMachineKind,
   type EnvironmentId,
+  type PullRequestReviewDecision,
+  type PullRequestState,
   type ScopedThreadRef,
   type ThreadLinkedPullRequest,
   type ThreadPullRequestLink,
@@ -61,7 +63,11 @@ import {
   PullRequestGlyph,
   type PullRequestGlyphIcon,
 } from "./pullRequest/pullRequestIcons";
-import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
+import {
+  PullRequestReviewDecisionIcon,
+  resolvePullRequestState,
+  reviewDecisionPresentation,
+} from "./pullRequest/pullRequestPresentation";
 
 export interface PrStatusIndicator {
   label: string;
@@ -71,6 +77,7 @@ export interface PrStatusIndicator {
   tooltipLead: string;
   tooltipTitle: string;
   url: string;
+  reviewDecision: PullRequestReviewDecision | null;
 }
 
 export interface TerminalStatusIndicator {
@@ -84,6 +91,7 @@ export type ThreadPr = VcsStatusResult["pr"];
 export interface LinkedThreadPullRequestStatus {
   readonly pr: NonNullable<ThreadPr>;
   readonly sourceControlProvider: NonNullable<VcsStatusResult["sourceControlProvider"]>;
+  readonly reviewDecision: PullRequestReviewDecision | null;
 }
 
 export function useLinkedThreadPullRequest(
@@ -118,6 +126,7 @@ export function useLinkedThreadPullRequest(
           name: sourceControlClients.get(detail.provider).label,
           baseUrl: "",
         },
+        reviewDecision: detail.reviewDecision ?? null,
       };
 }
 
@@ -151,6 +160,7 @@ export function useThreadDisplayedPullRequest(
     status: prStatusIndicator(
       pr,
       linkedStatus?.sourceControlProvider ?? branchSourceControlProvider,
+      linkedStatus?.reviewDecision ?? null,
       m,
     ),
     number: currentLink?.number ?? pr?.number,
@@ -188,6 +198,7 @@ export function linkedPullRequestSnapshotStatus(
       ...(snapshot.updatedAt === null ? {} : { updatedAt: snapshot.updatedAt }),
     },
     sourceControlProvider: { kind, name: kind, baseUrl: "" },
+    reviewDecision: snapshot.reviewDecision ?? null,
   };
 }
 
@@ -201,6 +212,7 @@ export interface ThreadPullRequestBadgePresentation {
   readonly toneClassName: string;
   readonly label: string;
   readonly text: string | number;
+  readonly reviewDecision: PullRequestReviewDecision | null;
 }
 
 type PullRequestBadgeState = ThreadPullRequestBadge["state"];
@@ -366,6 +378,7 @@ function resolveThreadPullRequestBadgePresentation(
         resolve,
       ),
       text: badge.layers,
+      reviewDecision: null,
     };
   }
   if (number === undefined || url === undefined) return null;
@@ -385,6 +398,7 @@ function resolveThreadPullRequestBadgePresentation(
       toneClassName: aggregate.toneClassName,
       label: moreLinkedBadgeLabel(badge.state, tooltip, badge.others, resolve),
       text: `+${badge.others + 1}`,
+      reviewDecision: null,
     };
   }
   const single = {
@@ -392,6 +406,7 @@ function resolveThreadPullRequestBadgePresentation(
     toneClassName: status?.colorClass ?? "text-muted-foreground",
     label: tooltip,
     text: number,
+    reviewDecision: status?.reviewDecision ?? null,
   };
   if (badge?.kind === "single-open") {
     return {
@@ -452,7 +467,12 @@ export function ThreadPullRequestBadgeControl({
         )}
         <PullRequestBadge
           {...shared}
-          presentation={{ ...presentation, Icon: null, text: `+${badge.total}` }}
+          presentation={{
+            ...presentation,
+            Icon: null,
+            text: `+${badge.total}`,
+            reviewDecision: null,
+          }}
           opensList
         />
       </span>
@@ -514,6 +534,14 @@ function PullRequestBadge({
       Icon={presentation.Icon}
       toneClassName={presentation.toneClassName}
       text={presentation.text}
+      trailing={
+        presentation.reviewDecision === null ? null : (
+          <PullRequestReviewDecisionIcon
+            decision={presentation.reviewDecision}
+            className="size-3"
+          />
+        )
+      }
       side={side}
     >
       {visibleThreadPullRequests(pullRequests).length > 0 ? (
@@ -529,6 +557,7 @@ function PullRequestBadge({
             url={url}
             title={status?.tooltipTitle ?? presentation.label}
             presentation={presentation}
+            reviewDecision={presentation.reviewDecision}
             onOpenPullRequest={onOpenPullRequest}
           />
         </ul>
@@ -544,6 +573,7 @@ export function ThreadLinkBadge({
   Icon,
   toneClassName,
   text,
+  trailing = null,
   side = "top",
   children,
 }: {
@@ -551,6 +581,7 @@ export function ThreadLinkBadge({
   Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }> | null;
   toneClassName: string;
   text: string | number;
+  trailing?: ReactNode;
   side?: ThreadLinkBadgeSide | undefined;
   children: ReactNode;
 }) {
@@ -573,6 +604,7 @@ export function ThreadLinkBadge({
         {Icon === null ? null : <Icon aria-hidden className="size-3 shrink-0" />}
         <span className="max-w-16 truncate">{text}</span>
       </span>
+      {trailing}
     </SharedTooltipTrigger>
   );
 }
@@ -648,6 +680,7 @@ export function ThreadPullRequestsMiniList({
               url={line.link.url}
               title={snapshot?.title ?? line.link.repository}
               presentation={presentation}
+              reviewDecision={gatingReviewDecision(snapshot)}
               depth={line.depth}
               onOpenPullRequest={onOpenPullRequest}
             >
@@ -678,6 +711,7 @@ function ThreadPullRequestMiniListItem({
   url,
   title,
   presentation,
+  reviewDecision,
   depth = 0,
   onOpenPullRequest,
   children,
@@ -686,6 +720,7 @@ function ThreadPullRequestMiniListItem({
   url: string;
   title: string;
   presentation: Pick<ThreadPullRequestBadgePresentation, "Icon" | "toneClassName"> | null;
+  reviewDecision: PullRequestReviewDecision | null;
   depth?: number;
   onOpenPullRequest?: ((event: MouseEvent<HTMLAnchorElement>, url: string) => void) | undefined;
   children?: ReactNode;
@@ -698,6 +733,9 @@ function ThreadPullRequestMiniListItem({
         className={cn("size-3 shrink-0", presentation?.toneClassName ?? "stroke-muted-foreground")}
       />
       <span className="shrink-0 font-mono tabular-nums">#{number}</span>
+      {reviewDecision === null ? null : (
+        <PullRequestReviewDecisionIcon decision={reviewDecision} className="size-3" />
+      )}
       <span className="min-w-0 truncate text-foreground/75">{title}</span>
       {children}
     </>
@@ -722,20 +760,44 @@ function ThreadPullRequestMiniListItem({
   );
 }
 
+/** Approvals only gate an open, non-draft PR, so only then is its review state shown. */
+function gatingReviewDecision(
+  pr: {
+    readonly state: PullRequestState;
+    readonly isDraft?: boolean | undefined;
+    readonly reviewDecision?: PullRequestReviewDecision | null | undefined;
+  } | null,
+): PullRequestReviewDecision | null {
+  if (pr === null || pr.state !== "open" || pr.isDraft === true) return null;
+  return pr.reviewDecision ?? null;
+}
+
 export function prStatusIndicator(
   pr: ThreadPr,
   provider: VcsStatusResult["sourceControlProvider"] | null | undefined,
+  reviewDecision: PullRequestReviewDecision | null,
   resolve: MessageResolver = m,
 ): PrStatusIndicator | null {
   if (!pr) return null;
   const term = changeRequestTermKind(sourceControlClients.get(provider?.kind).changeRequest);
   const state = resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft === true }, resolve);
-  const { label, tooltipLead } = prStatusLabels(
+  const labels = prStatusLabels(
     pr.state === "open" && pr.isDraft === true ? "draft" : pr.state,
     term,
     pr.number,
     resolve,
   );
+  const gatingDecision = gatingReviewDecision({ ...pr, reviewDecision });
+  const tooltipLead =
+    gatingDecision === null
+      ? labels.tooltipLead
+      : resolve(
+          msg("{lead} · {review}", {
+            lead: labels.tooltipLead,
+            review: resolve(reviewDecisionPresentation(gatingDecision).label),
+          }),
+        );
+  const { label } = labels;
   return {
     label,
     colorClass: state.toneClassName,
@@ -744,6 +806,7 @@ export function prStatusIndicator(
     tooltipLead,
     tooltipTitle: pr.title,
     url: pr.url,
+    reviewDecision: gatingDecision,
   };
 }
 
@@ -976,6 +1039,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
   const prStatus = prStatusIndicator(
     pr,
     linkedPullRequest?.sourceControlProvider ?? resolveDisplayedThreadPrProvider(displayedPrInput),
+    linkedPullRequest?.reviewDecision ?? null,
     m,
   );
   const threadStatus = resolveThreadStatusPill({
@@ -1147,7 +1211,12 @@ export function ThreadSearchPullRequestNumber({
       badge,
       number: pr?.number ?? stored?.number,
       url: pr?.url ?? stored?.url,
-      status: prStatusIndicator(pr, linked?.sourceControlProvider, m),
+      status: prStatusIndicator(
+        pr,
+        linked?.sourceControlProvider,
+        linked?.reviewDecision ?? null,
+        m,
+      ),
     },
     m,
   );
@@ -1175,6 +1244,9 @@ export function ThreadSearchPullRequestNumber({
         <presentation.Icon aria-hidden className="size-3 shrink-0 text-current" />
       )}
       <span>{presentation.text}</span>
+      {presentation.reviewDecision === null ? null : (
+        <PullRequestReviewDecisionIcon decision={presentation.reviewDecision} className="size-3" />
+      )}
     </span>
   );
 }

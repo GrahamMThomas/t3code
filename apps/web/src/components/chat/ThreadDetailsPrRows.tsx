@@ -69,7 +69,12 @@ function ThreadDetailsPrLinkRow({
       pr={pr}
       number={link.number}
       reference={link}
-      status={prStatusIndicator(pr, linked?.sourceControlProvider, m)}
+      status={prStatusIndicator(
+        pr,
+        linked?.sourceControlProvider,
+        linked?.reviewDecision ?? null,
+        m,
+      )}
       project={project}
       label={`#${link.number}${link.snapshot === null ? "" : `: ${link.snapshot.title}`}`}
       onOpen={onOpen}

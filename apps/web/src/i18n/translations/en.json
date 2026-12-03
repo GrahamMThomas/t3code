@@ -2676,6 +2676,7 @@
   "6cfab7c3114eeb77": "{term, select, mr {MR} cr {change request} other {PR}} merged",
   "cc12a94ad6235f72": "{term, select, mr {MR} cr {change request} other {PR}} #{number} - Merged",
   "55f4078f7fe8e597": "{term, select, mr {MR} cr {change request} other {PR}} #{number}, status pending",
+  "44f7a5e8e632b4ee": "{lead} · {review}",
   "3260b22f72f7effb": "{tooltipLead}: {title}",
   "feac8e54b30c5a03": "Terminal process running",
   "fc2c9a91f498ad6b": "{count, plural, one {{count} terminal process running. Open terminal} other {{count} terminal processes running. Open terminal}}",

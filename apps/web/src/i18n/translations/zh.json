@@ -2680,6 +2680,7 @@
   "6cfab7c3114eeb77": "{term, select, mr {MR} cr {change request} other {PR}} 已合并",
   "cc12a94ad6235f72": "{term, select, mr {MR} cr {change request} other {PR}} #{number} - 已合并",
   "55f4078f7fe8e597": "{term, select, mr {MR} cr {change request} other {PR}} #{number}，状态待定",
+  "44f7a5e8e632b4ee": "{lead} · {review}",
   "3260b22f72f7effb": "{tooltipLead}：{title}",
   "feac8e54b30c5a03": "终端进程正在运行",
   "fc2c9a91f498ad6b": "{count, plural, other {{count} 个终端进程正在运行。打开终端}}",

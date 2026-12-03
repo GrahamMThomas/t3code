@@ -72,7 +72,7 @@ export function PullRequestLabelChip({
   return <SharedTooltipTrigger render={badge} label={label.description} />;
 }
 
-function reviewDecisionPresentation(decision: PullRequestReviewDecision) {
+export function reviewDecisionPresentation(decision: PullRequestReviewDecision) {
   switch (decision) {
     case "approved":
       return {
@@ -95,6 +95,23 @@ function reviewDecisionPresentation(decision: PullRequestReviewDecision) {
   }
 }
 
+/** The bare review icon, for places that already own a tooltip. */
+export function PullRequestReviewDecisionIcon({
+  decision,
+  className,
+}: {
+  decision: PullRequestReviewDecision;
+  className?: string | undefined;
+}) {
+  const presentation = reviewDecisionPresentation(decision);
+  return (
+    <presentation.Icon
+      aria-hidden
+      className={cn("shrink-0", presentation.toneClassName, className)}
+    />
+  );
+}
+
 export function PullRequestReviewDecisionGlyph({
   decision,
 }: {
@@ -107,7 +124,7 @@ export function PullRequestReviewDecisionGlyph({
       render={<span className="inline-flex shrink-0" />}
       label={m(presentation.label)}
     >
-      <presentation.Icon aria-hidden className={cn("size-3.5", presentation.toneClassName)} />
+      <PullRequestReviewDecisionIcon decision={decision} className="size-3.5" />
       <span className="sr-only">{m(presentation.label)}</span>
     </SharedTooltipTrigger>
   );
