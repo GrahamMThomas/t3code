@@ -42,7 +42,9 @@ const isFailedCheck = (check: PullRequestCheck) =>
 const workflowRunOf = (url: string | null) => url?.match(/^.*\/actions\/runs\/\d+/)?.[0] ?? null;
 const approvalKey = (check: PullRequestCheck) => workflowRunOf(check.url) ?? check.name;
 
-function isReviewAcknowledgement(remark: PullRequestComment): boolean {
+export function isReviewAcknowledgement(
+  remark: Pick<PullRequestComment, "author" | "body">,
+): boolean {
   return (
     remark.author?.login.toLowerCase().replace(/\[bot\]$/, "") === "coderabbitai" &&
     /<!-- This is an auto-generated reply by CodeRabbit -->[\s\S]*?<summary>[^\p{L}<]*Actions? performed<\/summary>\s*(?:<dl>\s*<dd>\s*<br>\s*)?(?:Full review|Review) triggered\./u.test(

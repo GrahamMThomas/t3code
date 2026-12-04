@@ -2563,6 +2563,56 @@ it.effect("keeps a snooze when a live question is cancelled or an approval is an
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("a pull request review ends only the snooze it was read for", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:review-unsnooze");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-review-unsnooze"),
+      threadId,
+      projectId: ProjectId.make("project:review-unsnooze"),
+      title: "Waiting on review",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "thread.snooze",
+      commandId: CommandId.make("snooze-review-unsnooze"),
+      threadId,
+      snoozedUntil: "2099-07-25T09:00:00.000Z",
+    });
+    const snoozed = yield* projections.getThread(threadId);
+    if (snoozed.snoozedAt == null) return assert.fail("the thread was not snoozed");
+    const snoozedAt = DateTime.formatIso(snoozed.snoozedAt);
+
+    yield* orchestrator.dispatch({
+      type: "thread.pull-request-review.unsnooze",
+      commandId: CommandId.make("review-unsnooze-stale"),
+      threadId,
+      snoozedAt: "2000-01-01T00:00:00.000Z",
+    });
+    assert.isNotNull((yield* projections.getThread(threadId)).snoozedUntil);
+
+    yield* orchestrator.dispatch({
+      type: "thread.pull-request-review.unsnooze",
+      commandId: CommandId.make("review-unsnooze-current"),
+      threadId,
+      snoozedAt,
+    });
+    const woken = yield* projections.getThread(threadId);
+    assert.isNull(woken.snoozedUntil);
+    assert.isNull(woken.snoozedAt);
+    assert.isNotNull(woken.lastSnoozeWakeAt);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("dispatch records the command outcome and its duration", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;

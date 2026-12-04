@@ -3926,6 +3926,13 @@ const OrchestrationV2InternalCommand = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
   }),
+  /** Ends the snooze that began at `snoozedAt`, after its pull request drew a review or comment. */
+  Schema.Struct({
+    type: Schema.Literal("thread.pull-request-review.unsnooze"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    snoozedAt: IsoDateTime,
+  }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request-watch.sync"),
     commandId: CommandId,
