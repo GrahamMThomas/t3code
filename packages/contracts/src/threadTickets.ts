@@ -30,7 +30,7 @@ export type BeadsTicketRef = typeof BeadsTicketRef.Type;
 export const ThreadTicketRef = Schema.Union([LinearTicketRef, BeadsTicketRef]);
 export type ThreadTicketRef = typeof ThreadTicketRef.Type;
 
-export const ThreadTicketLinkSource = Schema.Literals(["agent", "branch", "manual"]);
+export const ThreadTicketLinkSource = Schema.Literals(["agent", "branch", "manual", "message"]);
 export type ThreadTicketLinkSource = typeof ThreadTicketLinkSource.Type;
 
 const linkFields = { source: ThreadTicketLinkSource, linkedAt: IsoDateTime };

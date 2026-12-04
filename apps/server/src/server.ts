@@ -13,6 +13,7 @@ import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchRea
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as TicketBranchLinkReactor from "./orchestration-v2/TicketBranchLinkReactor.ts";
 import * as TicketExternalLinkReactor from "./orchestration-v2/TicketExternalLinkReactor.ts";
+import * as TicketMessageLinkReactor from "./orchestration-v2/TicketMessageLinkReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
@@ -798,6 +799,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(TicketBranchLinkReactor.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const service = yield* TicketMessageLinkReactor.TicketMessageLinkReactor;
+      yield* service.start();
+    }),
+  ).pipe(Layer.provide(TicketMessageLinkReactor.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* TicketExternalLinkReactor.TicketExternalLinkReactor;
