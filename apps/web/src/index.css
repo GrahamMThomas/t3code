@@ -2714,3 +2714,78 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* Settle celebration: every animation runs a bounded number of times, so the
+   overlay stops repainting and unmounts once the glow ends. */
+.t3-settle-glow {
+  background:
+    radial-gradient(120% 70% at 50% 110%, rgb(255 120 0 / 0.55), transparent 70%),
+    rgb(255 80 0 / 0.08);
+  opacity: 0;
+  animation: t3-settle-glow 3s ease-out forwards;
+}
+.t3-settle-fire {
+  background: linear-gradient(to top, rgb(255 60 0 / 0.65), rgb(255 160 0 / 0.25) 55%, transparent);
+  transform-origin: bottom;
+  opacity: 0;
+  animation: t3-settle-fire 3s ease-out forwards;
+}
+.t3-settle-flame {
+  translate: -50% 0;
+  transform-origin: bottom;
+  animation: t3-settle-flicker 0.36s steps(3) 7 alternate;
+}
+.t3-settle-rocket {
+  bottom: -4rem;
+  opacity: 0;
+  transform: rotate(var(--rocket-tilt));
+  animation-name: t3-settle-rocket;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.6);
+  animation-fill-mode: forwards;
+}
+@keyframes t3-settle-glow {
+  12% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes t3-settle-fire {
+  10% {
+    opacity: 1;
+    scale: 1 1.15;
+  }
+  60% {
+    opacity: 0.9;
+    scale: 1 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1 0.4;
+  }
+}
+@keyframes t3-settle-flicker {
+  from {
+    scale: 1 0.9;
+  }
+  to {
+    scale: 1.1 1.3;
+  }
+}
+@keyframes t3-settle-rocket {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: var(--rocket-drift) -115vh;
+  }
+}

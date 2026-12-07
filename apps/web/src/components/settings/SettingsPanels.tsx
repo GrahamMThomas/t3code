@@ -547,6 +547,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt("Working section")]
       : []),
+    ...(settings.celebrateThreadSettle !== DEFAULT_UNIFIED_SETTINGS.celebrateThreadSettle
+      ? [gt("Settle celebration")]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt("Auto-settle inactive threads")]
       : []),
@@ -739,6 +742,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+      celebrateThreadSettle: DEFAULT_UNIFIED_SETTINGS.celebrateThreadSettle,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -982,6 +986,31 @@ export function GeneralSettingsPanel() {
                 updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
               }
               aria-label={gt("Working section")}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("settle-celebration")}
+          description={<T>Launch rockets and set the screen on fire when you settle a thread.</T>}
+          resetAction={
+            settings.celebrateThreadSettle !== DEFAULT_UNIFIED_SETTINGS.celebrateThreadSettle ? (
+              <SettingResetButton
+                ariaLabel={gt("Reset settle celebration to default")}
+                onClick={() =>
+                  updateSettings({
+                    celebrateThreadSettle: DEFAULT_UNIFIED_SETTINGS.celebrateThreadSettle,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.celebrateThreadSettle}
+              onCheckedChange={(checked) =>
+                updateSettings({ celebrateThreadSettle: Boolean(checked) })
+              }
+              aria-label={gt("Settle celebration")}
             />
           }
         />

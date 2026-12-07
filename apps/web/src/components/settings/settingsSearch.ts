@@ -521,6 +521,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
+    id: "settle-celebration",
+    title: msg("Settle celebration"),
+    to: "/settings/general",
+    searchTerms: [msg("rockets fire confetti animation celebrate settle thread")],
+  },
+  {
     id: "boring-sidebar",
     title: msg("Boring sidebar (group by project)"),
     to: "/settings/labs",
