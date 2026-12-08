@@ -1209,7 +1209,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
 
   it.effect("reads linked pull requests on one host together, filed back by position", () =>
     Effect.gen(function* () {
-      const node = (number: number) => ({
+      const node = (number: number, reviewGate: { state: string } | null = null) => ({
         number,
         title: `Pull request ${number}`,
         url: `https://github.com/acme/web/pull/${number}`,
@@ -1246,14 +1246,16 @@ layer("GitHubPullRequestApi.layer", (it) => {
         updatedAt: "2026-08-24T12:34:56.000Z",
         mergedAt: null,
         closedAt: null,
-        commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] },
+        commits: {
+          nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" }, status: { reviewGate } } }],
+        },
       });
       mockedExecute.mockReturnValueOnce(
         Effect.succeed(
           output(
             encodeJson({
               data: {
-                _0_repository: { pullRequest: node(7) },
+                _0_repository: { pullRequest: node(7, { state: "FAILURE" }) },
                 _1_repository: { pullRequest: node(8) },
               },
             }),
@@ -1294,7 +1296,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
           headBranch: "feat/7",
           author: "octocat",
           changedFiles: 2,
-          reviewDecision: "approved",
+          reviewDecision: "review-required",
           checksState: "passing",
           mergeability: "mergeable",
           reviewerStates: {
@@ -1304,6 +1306,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
         },
       );
       assert.strictEqual(eight?.headBranch, "feat/8");
+      assert.strictEqual(eight?.reviewDecision, "approved");
       expect(mockedExecute).toHaveBeenCalledOnce();
       expect(queryAt(0)).toContain(
         "_0_repository:repository(owner:$_0_owner name:$_0_name){pullRequest(number:$_0_number)",

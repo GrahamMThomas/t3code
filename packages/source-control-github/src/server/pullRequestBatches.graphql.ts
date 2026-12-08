@@ -89,10 +89,26 @@ export const PullRequestSummaryRepositoryPullRequestCommitsNodesCommitStatusChec
 })
 export interface PullRequestSummaryRepositoryPullRequestCommitsNodesCommitStatusCheckRollupStatusCheckRollup extends Schema.Struct.Type<typeof PullRequestSummaryRepositoryPullRequestCommitsNodesCommitStatusCheckRollupStatusCheckRollup.fields> {}
 
+/** Represents an individual commit status context */
+export const StatusContext = Schema.Struct({
+  /** The state of this status context. */
+  state: GraphQL.enumLiterals(Shared.StatusState.literals)
+})
+export interface StatusContext extends Schema.Struct.Type<typeof StatusContext.fields> {}
+
+/** Represents a commit status. */
+export const Status = Schema.Struct({
+  /** Looks up an individual status context by context name. */
+  reviewGate: Schema.NullOr(StatusContext)
+})
+export interface Status extends Schema.Struct.Type<typeof Status.fields> {}
+
 /** Represents a Git commit. */
 export const PullRequestSummaryRepositoryPullRequestCommitsNodesCommitCommit = Schema.Struct({
   /** Check and Status rollup information for this commit. */
-  statusCheckRollup: Schema.NullOr(PullRequestSummaryRepositoryPullRequestCommitsNodesCommitStatusCheckRollupStatusCheckRollup)
+  statusCheckRollup: Schema.NullOr(PullRequestSummaryRepositoryPullRequestCommitsNodesCommitStatusCheckRollupStatusCheckRollup),
+  /** Status information for this commit */
+  status: Schema.NullOr(Status)
 })
 export interface PullRequestSummaryRepositoryPullRequestCommitsNodesCommitCommit extends Schema.Struct.Type<typeof PullRequestSummaryRepositoryPullRequestCommitsNodesCommitCommit.fields> {}
 
@@ -195,7 +211,7 @@ export const PullRequestSummary = GraphQL.query("PullRequestSummary", {
       { name: "stacks", body: "Boolean!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){number title url state isDraft mergeable reviewDecision additions deletions changedFiles updatedAt mergedAt closedAt headRefName baseRefName author{__typename login avatarUrl...on User{name}}latestReviews(first:20){nodes{state isMinimized author{__typename login}}}reviewRequests(first:20){nodes{requestedReviewer{__typename...on User{login}}}}commits(last:1){nodes{commit{statusCheckRollup{state}}}}stack@include(if:$", "stacks", "){number size baseRefName}stackEntry@include(if:$", "stacks", "){position}}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){number title url state isDraft mergeable reviewDecision additions deletions changedFiles updatedAt mergedAt closedAt headRefName baseRefName author{__typename login avatarUrl...on User{name}}latestReviews(first:20){nodes{state isMinimized author{__typename login}}}reviewRequests(first:20){nodes{requestedReviewer{__typename...on User{login}}}}commits(last:1){nodes{commit{statusCheckRollup{state}status{reviewGate:context(name:\"conditional-review\"){state}}}}}stack@include(if:$", "stacks", "){number size baseRefName}stackEntry@include(if:$", "stacks", "){position}}}"] }
     ],
     fragments: []
   },

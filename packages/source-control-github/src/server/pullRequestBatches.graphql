@@ -51,6 +51,12 @@ query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks
             statusCheckRollup {
               state
             }
+            # The org's review gate: GitHub's reviewDecision only counts the branch-protection minimum.
+            status {
+              reviewGate: context(name: "conditional-review") {
+                state
+              }
+            }
           }
         }
       }

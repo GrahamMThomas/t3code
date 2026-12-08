@@ -1031,6 +1031,18 @@ function toReviewerStates(pr: SummarizedPullRequest): ProviderReviewerStates {
   };
 }
 
+/** GitHub counts only the branch-protection minimum; an unsatisfied review gate means more owners must still approve. */
+function withReviewGate(
+  decision: PullRequestReviewDecision | null,
+  pr: SummarizedPullRequest,
+): PullRequestReviewDecision | null {
+  if (decision !== "approved") return decision;
+  const gate = nodesOf(pr.commits)[0]?.commit.status?.reviewGate;
+  return gate === null || gate === undefined || gate.state === "SUCCESS"
+    ? decision
+    : "review-required";
+}
+
 export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullRequestSummary {
   return {
     number: pr.number,
@@ -1047,7 +1059,10 @@ export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullReque
     additions: pr.additions,
     deletions: pr.deletions,
     changedFiles: pr.changedFiles,
-    reviewDecision: toReviewDecisionWithReviews(pr.reviewDecision, nodesOf(pr.latestReviews)),
+    reviewDecision: withReviewGate(
+      toReviewDecisionWithReviews(pr.reviewDecision, nodesOf(pr.latestReviews)),
+      pr,
+    ),
     checksState: rollupChecksState(rollupStates(pr.commits)),
     mergeability: toMergeability(pr.mergeable),
     ...(pr.stack === undefined ? {} : { stack: toStackMembership(pr) ?? null }),
