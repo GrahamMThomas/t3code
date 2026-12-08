@@ -138,6 +138,17 @@ export interface ProviderChangeRequestSummary {
   /** Absent means the read did not report auto-merge state, not that it is off. */
   readonly autoMergeEnabled?: boolean | undefined;
   readonly autoMergeMethod?: PullRequestMergeMethod | undefined;
+  /** Only from hosts whose request list holds pending reviewers alone; absent elsewhere. */
+  readonly reviewerStates?: ProviderReviewerStates | undefined;
+}
+
+export type ProviderReviewState = "approved" | "changes-requested" | "other";
+
+export interface ProviderReviewerStates {
+  /** Users who owe a review now; a submitted review removes its author from this list. */
+  readonly requested: ReadonlyArray<string>;
+  /** Each reviewer's latest submitted review. */
+  readonly latest: ReadonlyArray<{ readonly login: string; readonly state: ProviderReviewState }>;
 }
 
 export interface ProviderChangeRequestStackLayer {

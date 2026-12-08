@@ -11,6 +11,7 @@ import {
   resolveThreadCurrentPullRequest,
   resolveThreadPullRequestChains,
   resolveThreadPullRequestBadge,
+  reviewMarkOf,
   threadPullRequestKeysEqual,
 } from "./threadPullRequests.ts";
 
@@ -505,4 +506,17 @@ it("searches the legacy projection when old environments decode to an empty link
   expect(
     threadPullRequestSearchTerms({ pullRequests: [link(34)], linkedPullRequest }),
   ).not.toContain("#12");
+});
+
+describe("reviewMarkOf", () => {
+  it.each([
+    [{ reviewDecision: "approved" }, "approved"],
+    [{ reviewDecision: "approved", viewerReview: "none" }, null],
+    [{ reviewDecision: "approved", viewerReview: "requested" }, "review-requested"],
+    [{ reviewDecision: null, viewerReview: "re-requested" }, "re-review-requested"],
+    [{ reviewDecision: "approved", viewerReview: "changes-requested" }, "changes-requested"],
+    [{}, null],
+  ] as const)("%o shows %s", (pullRequest, mark) => {
+    expect(reviewMarkOf(pullRequest)).toBe(mark);
+  });
 });

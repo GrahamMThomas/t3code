@@ -31,6 +31,16 @@ export const PullRequestReviewDecision = Schema.Literals([
 ]);
 export type PullRequestReviewDecision = typeof PullRequestReviewDecision.Type;
 
+/** The signed-in viewer's own review state on someone else's pull request. */
+export const PullRequestViewerReview = Schema.Literals([
+  "requested",
+  "re-requested",
+  "approved",
+  "changes-requested",
+  "none",
+]);
+export type PullRequestViewerReview = typeof PullRequestViewerReview.Type;
+
 const PullRequestQualifierValue = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
 const PullRequestQualifierValues = Schema.Array(PullRequestQualifierValue).check(
   Schema.isMaxLength(10),
@@ -538,6 +548,8 @@ export const PullRequestSummary = Schema.Struct({
   deletions: Schema.optional(NonNegativeInt),
   changedFiles: Schema.optional(NonNegativeInt),
   reviewDecision: Schema.optional(Schema.NullOr(PullRequestReviewDecision)),
+  /** Absent on the viewer's own pull requests and where the host reports no reviewers. */
+  viewerReview: Schema.optional(PullRequestViewerReview),
   checksState: Schema.optional(Schema.NullOr(PullRequestChecksState)),
   mergeability: Schema.optional(PullRequestMergeability),
   rebaseRequired: Schema.optional(Schema.Boolean),

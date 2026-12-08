@@ -668,6 +668,41 @@ describe("PullRequestSyncReactor", () => {
     ),
   );
 
+  it.effect("syncs a re-requested review even when the PR timestamp is unchanged", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(NOW));
+        const reRequested = yield* Ref.make(false);
+        const fixture = yield* makeHarness({
+          snapshot: makeSnapshot([makeThread("review", { pullRequests: [makeLink(7)] })]),
+          summary: (input) =>
+            Ref.get(reRequested).pipe(
+              Effect.map((again) =>
+                makeSummary(input, { viewerReview: again ? "re-requested" : "approved" }),
+              ),
+            ),
+        });
+        yield* Effect.gen(function* () {
+          const reactor = yield* startAndSweep(fixture);
+          yield* applyRecordedSyncs(fixture);
+          yield* Ref.set(reRequested, true);
+          yield* reactor.requestSync({
+            host: "github.com",
+            repository: "owner/repository",
+            number: 7,
+          });
+          yield* Queue.take(fixture.snapshotReads);
+          yield* reactor.drain;
+          const commands = yield* Ref.get(fixture.syncCommands);
+          assert.deepStrictEqual(
+            commands.map((command) => command.snapshot?.viewerReview),
+            ["approved", "re-requested"],
+          );
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
+  );
+
   it.effect("snapshots an unsynced link once and writes it to the thread", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(Date.parse(NOW));

@@ -3156,6 +3156,8 @@
   "5f8ec467e3228996": "Reviews genehmigt",
   "0a5031567a04178b": "Dein Review angefordert",
   "f4be944ea960d671": "Review",
+  "c01ba54be7d7a527": "Re-review",
+  "a3fdeb1b1a89eea7": "Your review requested again",
   "8b2b5dd056680555": "{term, select, mr {Dieser Merge Request ist nicht mehr im Stack. Aktualisiere ihn.} cr {Diese Änderungsanfrage ist nicht mehr im Stack. Aktualisiere sie.} other {Dieser Pull Request ist nicht mehr im Stack. Aktualisiere ihn.}}",
   "204e205fb3ea14de": "{term, select, mr {Es gibt keine offenen Ebenen, die bis zu diesem Merge Request gemergt werden können.} cr {Es gibt keine offenen Ebenen, die bis zu dieser Änderungsanfrage gemergt werden können.} other {Es gibt keine offenen Ebenen, die bis zu diesem Pull Request gemergt werden können.}}",
   "428b4ba1895d313f": "Öffne die geschlossenen Ebenen wieder, bevor du diesen Stack mergst.",

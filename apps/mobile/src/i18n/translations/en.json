@@ -3157,6 +3157,8 @@
   "5f8ec467e3228996": "Reviews approved",
   "0a5031567a04178b": "Your review requested",
   "f4be944ea960d671": "Review",
+  "c01ba54be7d7a527": "Re-review",
+  "a3fdeb1b1a89eea7": "Your review requested again",
   "8b2b5dd056680555": "This {term, select, mr {merge request} cr {change request} other {pull request}} is no longer in the stack. Refresh it.",
   "204e205fb3ea14de": "There are no open layers to merge through this {term, select, mr {merge request} cr {change request} other {pull request}}.",
   "428b4ba1895d313f": "Reopen the closed layers before merging this stack.",

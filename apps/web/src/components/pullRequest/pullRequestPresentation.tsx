@@ -6,11 +6,11 @@ import type {
   PullRequestChecksState,
   PullRequestLabel,
   PullRequestMergeability,
-  PullRequestReviewDecision,
   PullRequestState,
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import type { PullRequestReviewMark } from "@t3tools/client-runtime/thread-pull-requests";
 import {
   CircleCheckIcon,
   CircleDashedIcon,
@@ -20,6 +20,8 @@ import {
   OctagonXIcon,
   UserCheckIcon,
   UserRoundIcon,
+  UserRoundPenIcon,
+  UserRoundPlusIcon,
   UserRoundXIcon,
 } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
@@ -72,7 +74,7 @@ export function PullRequestLabelChip({
   return <SharedTooltipTrigger render={badge} label={label.description} />;
 }
 
-export function reviewDecisionPresentation(decision: PullRequestReviewDecision) {
+export function reviewDecisionPresentation(decision: PullRequestReviewMark) {
   switch (decision) {
     case "approved":
       return {
@@ -92,6 +94,18 @@ export function reviewDecisionPresentation(decision: PullRequestReviewDecision) 
         label: msg("Awaiting review"),
         toneClassName: "text-muted-foreground/60",
       };
+    case "review-requested":
+      return {
+        Icon: UserRoundPenIcon,
+        label: msg("Your review requested"),
+        toneClassName: "text-amber-600/90 dark:text-amber-400/80",
+      };
+    case "re-review-requested":
+      return {
+        Icon: UserRoundPlusIcon,
+        label: msg("Your review requested again"),
+        toneClassName: "text-amber-600/90 dark:text-amber-400/80",
+      };
   }
 }
 
@@ -100,7 +114,7 @@ export function PullRequestReviewDecisionIcon({
   decision,
   className,
 }: {
-  decision: PullRequestReviewDecision;
+  decision: PullRequestReviewMark;
   className?: string | undefined;
 }) {
   const presentation = reviewDecisionPresentation(decision);
@@ -112,11 +126,7 @@ export function PullRequestReviewDecisionIcon({
   );
 }
 
-export function PullRequestReviewDecisionGlyph({
-  decision,
-}: {
-  decision: PullRequestReviewDecision;
-}) {
+export function PullRequestReviewDecisionGlyph({ decision }: { decision: PullRequestReviewMark }) {
   const m = useMessages();
   const presentation = reviewDecisionPresentation(decision);
   return (

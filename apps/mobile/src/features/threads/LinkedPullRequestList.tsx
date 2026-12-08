@@ -4,6 +4,7 @@ import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {
   pullRequestListLines,
   resolveThreadPullRequestChains,
+  reviewMarkOf,
   threadPullRequestKeyOf,
   type PullRequestListLine,
 } from "@t3tools/client-runtime/thread-pull-requests";
@@ -21,7 +22,7 @@ import type { EnvironmentRuntimeState } from "../../state/remote-runtime-types";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import type { LinkedPullRequestActions } from "./useLinkedPullRequestActions";
-import { pullRequestListReviewStatus } from "../pull-requests/pullRequestList";
+import { pullRequestReviewMarkStatus } from "../pull-requests/pullRequestList";
 import {
   PullRequestAvatar,
   PullRequestConflictBadge,
@@ -71,16 +72,8 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
   const open = snapshot === null || snapshot.state === "open";
   const checks =
     open && snapshot?.checksState ? pullRequestChecksStatus(snapshot.checksState) : null;
-  const review =
-    open && snapshot?.reviewDecision
-      ? pullRequestListReviewStatus(
-          {
-            reviewDecision: snapshot.reviewDecision,
-            viewerReviewRequested: false,
-          },
-          messages,
-        )
-      : null;
+  const reviewMark = open && snapshot !== null ? reviewMarkOf(snapshot) : null;
+  const review = reviewMark === null ? null : pullRequestReviewMarkStatus(reviewMark, messages);
   const watching = open && link.watch !== undefined;
   const additions = snapshot?.additions ?? 0;
   const deletions = snapshot?.deletions ?? 0;

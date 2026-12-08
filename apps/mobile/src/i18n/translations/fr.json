@@ -3151,6 +3151,8 @@
   "5f8ec467e3228996": "Revues approuvées",
   "0a5031567a04178b": "Votre revue est demandée",
   "f4be944ea960d671": "Revue",
+  "c01ba54be7d7a527": "Re-review",
+  "a3fdeb1b1a89eea7": "Your review requested again",
   "8b2b5dd056680555": "Cette {term, select, mr {merge request} cr {demande de modification} other {pull request}} ne fait plus partie de la pile. Actualisez-la.",
   "204e205fb3ea14de": "Aucune couche ouverte à fusionner jusqu’à cette {term, select, mr {merge request} cr {demande de modification} other {pull request}}.",
   "428b4ba1895d313f": "Rouvrez les couches fermées avant de fusionner cette pile.",

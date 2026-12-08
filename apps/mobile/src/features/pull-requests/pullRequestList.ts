@@ -1,5 +1,6 @@
 import { pullRequestFilterProjects } from "@t3tools/client-runtime/pull-request-project-filter";
 import { parsePullRequestQuery } from "@t3tools/client-runtime/pull-request-query";
+import type { PullRequestReviewMark } from "@t3tools/client-runtime/thread-pull-requests";
 import {
   ProjectId,
   resolvePullRequestAuthorFilter,
@@ -499,6 +500,31 @@ export function pullRequestListReviewStatus(
       tint: "accent-icon-muted",
     } as const;
   return null;
+}
+
+/** A linked pull request's review badge, from the mark the shared runtime resolves. */
+export function pullRequestReviewMarkStatus(
+  mark: PullRequestReviewMark,
+  resolve: MessageResolver = m,
+) {
+  switch (mark) {
+    case "re-review-requested":
+      return {
+        label: resolve(msg("Re-review")),
+        accessibleLabel: resolve(msg("Your review requested again")),
+        icon: "person.badge.plus",
+        tint: "accent-warning-foreground",
+      } as const;
+    case "review-requested":
+      return pullRequestListReviewStatus({ viewerReviewRequested: true }, resolve);
+    case "approved":
+    case "changes-requested":
+    case "review-required":
+      return pullRequestListReviewStatus(
+        { reviewDecision: mark, viewerReviewRequested: false },
+        resolve,
+      );
+  }
 }
 
 export function pullRequestLabelColor(color: string | null) {

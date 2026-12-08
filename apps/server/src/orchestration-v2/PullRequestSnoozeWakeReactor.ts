@@ -53,24 +53,44 @@ const referenceOf = (
   number: link.number,
 });
 
-/** Snoozed, unsettled top-level threads, grouped by each open pull request they link. */
-function snoozedReadGroups(
+interface SnoozedThread {
+  readonly target: SnoozedTarget;
+  readonly thread: ProjectionStore.ProjectionThreadPullRequests;
+  readonly openLinks: ReadonlyArray<ThreadPullRequestLink>;
+}
+
+/** Snoozed, unsettled top-level threads with the open pull requests they link. */
+function snoozedThreads(
   threads: ReadonlyArray<ProjectionStore.ProjectionThreadPullRequests>,
-): ReadonlyArray<ReadGroup> {
+): ReadonlyArray<SnoozedThread> {
+  return threads.flatMap((thread) =>
+    thread.snoozedUntil == null ||
+    thread.snoozedAt == null ||
+    thread.settledOverride === "settled" ||
+    thread.settledAt !== null ||
+    thread.lineage.relationshipToParent === "subagent"
+      ? []
+      : [
+          {
+            target: { threadId: thread.id, snoozedAt: DateTime.formatIso(thread.snoozedAt) },
+            thread,
+            openLinks: visibleThreadPullRequests(thread.pullRequests ?? []).filter(
+              (link) => link.snapshot?.state === "open",
+            ),
+          },
+        ],
+  );
+}
+
+/** Being asked to review again needs no host read: the synced snapshot already says so. */
+const isReRequested = ({ openLinks }: SnoozedThread) =>
+  openLinks.some((link) => link.snapshot?.viewerReview === "re-requested");
+
+/** Snoozed threads grouped by each open pull request they link. */
+function snoozedReadGroups(snoozed: ReadonlyArray<SnoozedThread>): ReadonlyArray<ReadGroup> {
   const groups = new Map<string, ReadGroup>();
-  for (const thread of threads) {
-    if (
-      thread.snoozedUntil == null ||
-      thread.snoozedAt == null ||
-      thread.settledOverride === "settled" ||
-      thread.settledAt !== null ||
-      thread.lineage.relationshipToParent === "subagent"
-    ) {
-      continue;
-    }
-    const target = { threadId: thread.id, snoozedAt: DateTime.formatIso(thread.snoozedAt) };
-    for (const link of visibleThreadPullRequests(thread.pullRequests ?? [])) {
-      if (link.snapshot?.state !== "open") continue;
+  for (const { target, thread, openLinks } of snoozed) {
+    for (const link of openLinks) {
       const key = `${thread.projectId} ${threadPullRequestKeyOf(link)}`;
       const group = groups.get(key);
       groups.set(key, {
@@ -129,7 +149,10 @@ export const make = Effect.gen(function* () {
   });
 
   const sweep = Effect.gen(function* () {
-    const groups = snoozedReadGroups(yield* projections.getThreadsWithPullRequests());
+    const snoozed = snoozedThreads(yield* projections.getThreadsWithPullRequests());
+    const reRequested = snoozed.filter(isReRequested);
+    yield* Effect.forEach(reRequested, ({ target }) => unsnooze(target), { discard: true });
+    const groups = snoozedReadGroups(snoozed.filter((thread) => !reRequested.includes(thread)));
     const wanted = new Set(groups.map((group) => group.key));
     for (const key of readRemarks.keys()) if (!wanted.has(key)) readRemarks.delete(key);
     yield* Effect.forEach(

@@ -7392,6 +7392,8 @@
   "2daace42ae37b352": "改动最多在前",
   "971ae070928e8ab1": "改动最少在前",
   "5f0d138bc198f058": "等待审查",
+  "0a5031567a04178b": "Your review requested",
+  "a3fdeb1b1a89eea7": "Your review requested again",
   "b58980afcbe01f90": "与 {baseBranch} 冲突",
   "8167007da7108ffe": "存在冲突",
   "9f60fdbbe5b361a3": "运行中",

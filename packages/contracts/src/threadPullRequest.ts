@@ -15,6 +15,7 @@ import {
   PullRequestMergeability,
   PullRequestReviewDecision,
   PullRequestState,
+  PullRequestViewerReview,
 } from "./pullRequest.ts";
 
 export const ThreadLinkedPullRequest = Schema.Struct({
@@ -50,6 +51,7 @@ export const ThreadPullRequestSnapshot = Schema.Struct({
   deletions: Schema.optional(NonNegativeInt),
   changedFiles: Schema.optional(NonNegativeInt),
   reviewDecision: Schema.optional(Schema.NullOr(PullRequestReviewDecision)),
+  viewerReview: Schema.optional(PullRequestViewerReview),
   checksState: Schema.optional(Schema.NullOr(PullRequestChecksState)),
   mergeability: Schema.optional(PullRequestMergeability),
   rebaseRequired: Schema.optional(Schema.Boolean),

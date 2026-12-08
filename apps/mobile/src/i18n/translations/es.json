@@ -3151,6 +3151,8 @@
   "5f8ec467e3228996": "Revisiones aprobadas",
   "0a5031567a04178b": "Se solicitó tu revisión",
   "f4be944ea960d671": "Revisión",
+  "c01ba54be7d7a527": "Re-review",
+  "a3fdeb1b1a89eea7": "Your review requested again",
   "8b2b5dd056680555": "Esta {term, select, mr {merge request} cr {solicitud de cambios} other {pull request}} ya no está en la pila. Actualízala.",
   "204e205fb3ea14de": "No hay capas abiertas que fusionar hasta esta {term, select, mr {merge request} cr {solicitud de cambios} other {pull request}}.",
   "428b4ba1895d313f": "Reabre las capas cerradas antes de fusionar esta pila.",

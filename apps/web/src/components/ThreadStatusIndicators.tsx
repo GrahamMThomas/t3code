@@ -9,7 +9,6 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import {
   resolveEnvironmentMachineKind,
   type EnvironmentId,
-  type PullRequestReviewDecision,
   type PullRequestState,
   type ScopedThreadRef,
   type ThreadLinkedPullRequest,
@@ -26,6 +25,8 @@ import {
   resolveThreadCurrentPullRequestLink,
   resolveThreadPullRequestBadge,
   resolveThreadPullRequestChains,
+  type PullRequestReviewMark,
+  reviewMarkOf,
   type ThreadPullRequestBadge,
   visibleThreadPullRequests,
 } from "@t3tools/client-runtime/thread-pull-requests";
@@ -77,7 +78,7 @@ export interface PrStatusIndicator {
   tooltipLead: string;
   tooltipTitle: string;
   url: string;
-  reviewDecision: PullRequestReviewDecision | null;
+  reviewDecision: PullRequestReviewMark | null;
 }
 
 export interface TerminalStatusIndicator {
@@ -91,7 +92,7 @@ export type ThreadPr = VcsStatusResult["pr"];
 export interface LinkedThreadPullRequestStatus {
   readonly pr: NonNullable<ThreadPr>;
   readonly sourceControlProvider: NonNullable<VcsStatusResult["sourceControlProvider"]>;
-  readonly reviewDecision: PullRequestReviewDecision | null;
+  readonly reviewDecision: PullRequestReviewMark | null;
 }
 
 export function useLinkedThreadPullRequest(
@@ -126,7 +127,7 @@ export function useLinkedThreadPullRequest(
           name: sourceControlClients.get(detail.provider).label,
           baseUrl: "",
         },
-        reviewDecision: detail.reviewDecision ?? null,
+        reviewDecision: reviewMarkOf(detail),
       };
 }
 
@@ -198,7 +199,7 @@ export function linkedPullRequestSnapshotStatus(
       ...(snapshot.updatedAt === null ? {} : { updatedAt: snapshot.updatedAt }),
     },
     sourceControlProvider: { kind, name: kind, baseUrl: "" },
-    reviewDecision: snapshot.reviewDecision ?? null,
+    reviewDecision: reviewMarkOf(snapshot),
   };
 }
 
@@ -212,7 +213,7 @@ export interface ThreadPullRequestBadgePresentation {
   readonly toneClassName: string;
   readonly label: string;
   readonly text: string | number;
-  readonly reviewDecision: PullRequestReviewDecision | null;
+  readonly reviewDecision: PullRequestReviewMark | null;
 }
 
 type PullRequestBadgeState = ThreadPullRequestBadge["state"];
@@ -680,7 +681,11 @@ export function ThreadPullRequestsMiniList({
               url={line.link.url}
               title={snapshot?.title ?? line.link.repository}
               presentation={presentation}
-              reviewDecision={gatingReviewDecision(snapshot)}
+              reviewDecision={
+                snapshot === null
+                  ? null
+                  : gatingReviewDecision({ ...snapshot, reviewDecision: reviewMarkOf(snapshot) })
+              }
               depth={line.depth}
               onOpenPullRequest={onOpenPullRequest}
             >
@@ -720,7 +725,7 @@ function ThreadPullRequestMiniListItem({
   url: string;
   title: string;
   presentation: Pick<ThreadPullRequestBadgePresentation, "Icon" | "toneClassName"> | null;
-  reviewDecision: PullRequestReviewDecision | null;
+  reviewDecision: PullRequestReviewMark | null;
   depth?: number;
   onOpenPullRequest?: ((event: MouseEvent<HTMLAnchorElement>, url: string) => void) | undefined;
   children?: ReactNode;
@@ -765,9 +770,9 @@ function gatingReviewDecision(
   pr: {
     readonly state: PullRequestState;
     readonly isDraft?: boolean | undefined;
-    readonly reviewDecision?: PullRequestReviewDecision | null | undefined;
+    readonly reviewDecision?: PullRequestReviewMark | null | undefined;
   } | null,
-): PullRequestReviewDecision | null {
+): PullRequestReviewMark | null {
   if (pr === null || pr.state !== "open" || pr.isDraft === true) return null;
   return pr.reviewDecision ?? null;
 }
@@ -775,7 +780,7 @@ function gatingReviewDecision(
 export function prStatusIndicator(
   pr: ThreadPr,
   provider: VcsStatusResult["sourceControlProvider"] | null | undefined,
-  reviewDecision: PullRequestReviewDecision | null,
+  reviewDecision: PullRequestReviewMark | null,
   resolve: MessageResolver = m,
 ): PrStatusIndicator | null {
   if (!pr) return null;

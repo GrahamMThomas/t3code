@@ -42,7 +42,11 @@ import {
   dedupeChecks,
   rollupCheckStatuses,
 } from "@t3tools/source-control-core/server/pullRequestChecks";
-import type { ProviderChangeRequestSummary } from "@t3tools/source-control-core/server/PullRequestProvider";
+import type {
+  ProviderChangeRequestSummary,
+  ProviderReviewerStates,
+  ProviderReviewState,
+} from "@t3tools/source-control-core/server/PullRequestProvider";
 
 import type * as GitHubSchema from "../../schema/github.graphql.ts";
 import type {
@@ -1000,6 +1004,31 @@ export interface GitHubPullRequestSummary {
   readonly mergeability: PullRequestMergeability;
   /** Null means no stack; absent means not requested. */
   readonly stack?: PullRequestStackMembership | null;
+  readonly reviewerStates: ProviderReviewerStates;
+}
+
+function toLatestReviewState(state: string): ProviderReviewState {
+  switch (state) {
+    case "APPROVED":
+      return "approved";
+    case "CHANGES_REQUESTED":
+      return "changes-requested";
+    default:
+      return "other";
+  }
+}
+
+function toReviewerStates(pr: SummarizedPullRequest): ProviderReviewerStates {
+  return {
+    requested: nodesOf(pr.reviewRequests).flatMap(({ requestedReviewer }) =>
+      requestedReviewer?.__typename === "User" ? [requestedReviewer.login] : [],
+    ),
+    latest: nodesOf(pr.latestReviews).flatMap((review) =>
+      review.author === null || review.isMinimized
+        ? []
+        : [{ login: review.author.login, state: toLatestReviewState(review.state) }],
+    ),
+  };
 }
 
 export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullRequestSummary {
@@ -1022,6 +1051,7 @@ export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullReque
     checksState: rollupChecksState(rollupStates(pr.commits)),
     mergeability: toMergeability(pr.mergeable),
     ...(pr.stack === undefined ? {} : { stack: toStackMembership(pr) ?? null }),
+    reviewerStates: toReviewerStates(pr),
   };
 }
 

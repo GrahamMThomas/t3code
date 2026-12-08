@@ -3151,6 +3151,8 @@
   "5f8ec467e3228996": "Revisões aprovadas",
   "0a5031567a04178b": "Sua revisão foi solicitada",
   "f4be944ea960d671": "Revisão",
+  "c01ba54be7d7a527": "Re-review",
+  "a3fdeb1b1a89eea7": "Your review requested again",
   "8b2b5dd056680555": "{term, select, mr {Este merge request} cr {Esta solicitação de alteração} other {Este pull request}} não está mais na pilha. Atualize-{term, select, mr {o} cr {a} other {o}}.",
   "204e205fb3ea14de": "Não há camadas abertas para mesclar até {term, select, mr {este merge request} cr {esta solicitação de alteração} other {este pull request}}.",
   "428b4ba1895d313f": "Reabra as camadas fechadas antes de mesclar esta pilha.",

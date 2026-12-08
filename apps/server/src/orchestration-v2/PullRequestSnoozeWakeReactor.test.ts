@@ -22,7 +22,10 @@ const actor = (login: string) => ({ login, name: null, avatarUrl: null });
 const SNOOZED_AT = "2026-12-03T12:00:00.000Z";
 const REVIEWED_AT = "2026-12-03T12:30:00.000Z";
 
-const link = (state: "open" | "merged"): ThreadPullRequestLink => ({
+const link = (
+  state: "open" | "merged",
+  viewerReview?: "requested" | "re-requested",
+): ThreadPullRequestLink => ({
   host: "github.com",
   repository: "owner/repository",
   number: 7,
@@ -37,13 +40,18 @@ const link = (state: "open" | "merged"): ThreadPullRequestLink => ({
     isDraft: false,
     updatedAt: REVIEWED_AT,
     syncedAt: REVIEWED_AT,
+    ...(viewerReview === undefined ? {} : { viewerReview }),
   },
   stack: null,
 });
 
 const thread = (
   id: string,
-  options: { readonly snoozed: boolean; readonly state?: "open" | "merged" },
+  options: {
+    readonly snoozed: boolean;
+    readonly state?: "open" | "merged";
+    readonly viewerReview?: "requested" | "re-requested";
+  },
 ): ProjectionStore.ProjectionThreadPullRequests => ({
   id: ThreadId.make(id),
   projectId: ProjectId.make("project:snooze-wake"),
@@ -52,7 +60,7 @@ const thread = (
   settledAt: null,
   snoozedUntil: options.snoozed ? DateTime.makeUnsafe("2099-01-01T00:00:00.000Z") : null,
   snoozedAt: options.snoozed ? DateTime.makeUnsafe(SNOOZED_AT) : null,
-  pullRequests: [link(options.state ?? "open")],
+  pullRequests: [link(options.state ?? "open", options.viewerReview)],
 });
 
 const activityBy = (author: string, commenter: string): PullRequestActivity => ({
@@ -167,6 +175,29 @@ describe("PullRequestSnoozeWakeReactor", () => {
       assert.isFalse(yield* wokenBy({ author: "teammate", commenter: "graham", viewer: "graham" }));
       assert.isTrue(
         yield* wokenBy({ author: "teammate", commenter: "teammate", viewer: "graham" }),
+      );
+    }),
+  );
+
+  it.effect("wakes a thread whose review was re-requested without reading activity", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness(
+        [
+          thread("thread:again", { snoozed: true, viewerReview: "re-requested" }),
+          thread("thread:first", { snoozed: true, viewerReview: "requested" }),
+        ],
+        { activity: activityBy("teammate", "graham") },
+      );
+      yield* Effect.gen(function* () {
+        const reactor = yield* PullRequestSnoozeWakeReactor.PullRequestSnoozeWakeReactor;
+        yield* reactor.sweep;
+      }).pipe(Effect.provide(harness.layer));
+      const commands = yield* Ref.get(harness.dispatched);
+      assert.deepStrictEqual(
+        commands.map((command) =>
+          command.type === "thread.pull-request-review.unsnooze" ? command.threadId : command.type,
+        ),
+        [ThreadId.make("thread:again")],
       );
     }),
   );

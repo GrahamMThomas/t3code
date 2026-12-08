@@ -103,6 +103,7 @@ import * as PullRequestReadCache from "./PullRequestReadCache.ts";
 import * as PullRequestProviderRegistry from "./PullRequestProviderRegistry.ts";
 import * as ViewedFiles from "./pullRequestViewedFiles.ts";
 import { toChangeBreakdown } from "./pullRequestChangeBreakdown.ts";
+import { viewerReviewOf } from "./pullRequestViewerReview.ts";
 import { ExtraRemoteIdentities, withExtraRemotes } from "../mods/ExtraRemoteIdentities.ts";
 
 export interface PullRequestMergeEvent extends PullRequestRef {
@@ -1910,10 +1911,31 @@ export const make = Effect.gen(function* () {
         return read.pipe(
           Effect.mapError(toPullRequestError("summary")),
           observeRead,
-          Effect.map(({ value, observedAt }) => toSummary(project, value, observedAt)),
+          Effect.flatMap(({ value, observedAt }) =>
+            withViewerReview(project, value, toSummary(project, value, observedAt)),
+          ),
         );
       }),
     );
+
+  const withViewerReview = (
+    project: SupportedProject,
+    changeRequest: ProviderChangeRequestSummary | ProviderChangeRequestDetail,
+    summary: PullRequestSummary,
+  ): Effect.Effect<PullRequestSummary> => {
+    const reviewers = "reviewerStates" in changeRequest ? changeRequest.reviewerStates : undefined;
+    if (reviewers === undefined) return Effect.succeed(summary);
+    return viewerOf(project).pipe(
+      Effect.map((viewer) => {
+        const viewerReview = viewerReviewOf({
+          author: changeRequest.author?.login ?? null,
+          viewer,
+          reviewers,
+        });
+        return viewerReview === undefined ? summary : { ...summary, viewerReview };
+      }),
+    );
+  };
 
   const stackUncached: PullRequestService["Service"]["stack"] = (input, options) =>
     requireProject(input).pipe(

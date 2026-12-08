@@ -3152,6 +3152,8 @@
   "5f8ec467e3228996": "审查已批准",
   "0a5031567a04178b": "已请求你审查",
   "f4be944ea960d671": "待审查",
+  "c01ba54be7d7a527": "Re-review",
+  "a3fdeb1b1a89eea7": "Your review requested again",
   "8b2b5dd056680555": "此 {term, select, mr {merge request} cr {change request} other {pull request}} 已不在堆叠中。请刷新。",
   "204e205fb3ea14de": "没有可经由此 {term, select, mr {merge request} cr {change request} other {pull request}} 合并的开放的层。",
   "428b4ba1895d313f": "合并此堆叠前，请重新打开已关闭的层。",

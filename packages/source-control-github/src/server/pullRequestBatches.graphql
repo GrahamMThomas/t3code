@@ -36,6 +36,15 @@ query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks
           }
         }
       }
+      reviewRequests(first: 20) {
+        nodes {
+          requestedReviewer {
+            ... on User {
+              login
+            }
+          }
+        }
+      }
       commits(last: 1) {
         nodes {
           commit {

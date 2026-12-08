@@ -3157,6 +3157,8 @@
   "5f8ec467e3228996": "Granskningar godkända",
   "0a5031567a04178b": "Din granskning begärd",
   "f4be944ea960d671": "Granskning",
+  "c01ba54be7d7a527": "Re-review",
+  "a3fdeb1b1a89eea7": "Your review requested again",
   "8b2b5dd056680555": "Den här {term, select, mr {merge requesten} cr {ändringsbegäran} other {pull requesten}} finns inte längre i stacken. Uppdatera den.",
   "204e205fb3ea14de": "Det finns inga öppna lager att merga genom den här {term, select, mr {merge requesten} cr {ändringsbegäran} other {pull requesten}}.",
   "428b4ba1895d313f": "Öppna de stängda lagren igen innan du mergar stacken.",

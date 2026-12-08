@@ -1234,6 +1234,12 @@ layer("GitHubPullRequestApi.layer", (it) => {
             },
           ],
         },
+        reviewRequests: {
+          nodes: [
+            { requestedReviewer: { __typename: "User", login: "graham" } },
+            { requestedReviewer: { __typename: "Team" } },
+          ],
+        },
         additions: 12,
         deletions: 3,
         changedFiles: 2,
@@ -1280,6 +1286,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
           reviewDecision: seven?.reviewDecision,
           checksState: seven?.checksState,
           mergeability: seven?.mergeability,
+          reviewerStates: seven?.reviewerStates,
         },
         {
           number: 7,
@@ -1290,6 +1297,10 @@ layer("GitHubPullRequestApi.layer", (it) => {
           reviewDecision: "approved",
           checksState: "passing",
           mergeability: "mergeable",
+          reviewerStates: {
+            requested: ["graham"],
+            latest: [{ login: "reviewer", state: "approved" }],
+          },
         },
       );
       assert.strictEqual(eight?.headBranch, "feat/8");
@@ -1330,6 +1341,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
                       mergeable: "MERGEABLE",
                       reviewDecision: null,
                       latestReviews: { nodes: [] },
+                      reviewRequests: { nodes: [] },
                       additions: 1,
                       deletions: 1,
                       changedFiles: 1,
