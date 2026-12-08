@@ -115,7 +115,9 @@ export const make = Effect.gen(function* () {
     const fingerprint = yield* fingerprintOf(group);
     if (fingerprint !== null && readRemarks.get(group.key) === fingerprint.remarks) return;
     const activity = yield* pullRequests.activity(group.reference);
-    const ownLogin = activity.author?.login ?? null;
+    // The author is only "me" on my own pull requests; reviewing someone else's needs the viewer.
+    const ownLogin =
+      (yield* pullRequests.viewerLogin(group.reference)) ?? activity.author?.login ?? null;
     yield* Effect.forEach(
       group.targets.filter((target) =>
         hasReviewActivitySince(activity, target.snoozedAt, ownLogin),

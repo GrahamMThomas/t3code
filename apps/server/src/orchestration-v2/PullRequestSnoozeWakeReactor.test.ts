@@ -55,13 +55,13 @@ const thread = (
   pullRequests: [link(options.state ?? "open")],
 });
 
-const reviewed: PullRequestActivity = {
-  author: actor("graham"),
+const activityBy = (author: string, commenter: string): PullRequestActivity => ({
+  author: actor(author),
   comments: [
     {
       id: "review-1",
       kind: "review",
-      author: actor("reviewer"),
+      author: actor(commenter),
       body: "A question about this",
       createdAt: REVIEWED_AT,
       url: null,
@@ -73,17 +73,20 @@ const reviewed: PullRequestActivity = {
   commentsTruncated: false,
   reviewThreads: [],
   commits: [],
-};
+});
 
 const makeHarness = Effect.fn("makeSnoozeWakeHarness")(function* (
   threads: ReadonlyArray<ProjectionStore.ProjectionThreadPullRequests>,
+  options: { readonly activity?: PullRequestActivity; readonly viewer?: string | null } = {},
 ) {
   const dispatched = yield* Ref.make<ReadonlyArray<OrchestrationV2ServerCommand>>([]);
   const activityReads = yield* Ref.make(0);
+  const activity = options.activity ?? activityBy("graham", "reviewer");
   const dependencies = Layer.mergeAll(
     Layer.mock(PullRequestService.PullRequestService)({
       watchFingerprint: () => Effect.succeed({ status: "s", remarks: "r1" }),
-      activity: () => Ref.update(activityReads, (count) => count + 1).pipe(Effect.as(reviewed)),
+      activity: () => Ref.update(activityReads, (count) => count + 1).pipe(Effect.as(activity)),
+      viewerLogin: () => Effect.succeed(options.viewer === undefined ? "graham" : options.viewer),
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({
       getThreadsWithPullRequests: () => Effect.succeed(threads),
@@ -139,6 +142,38 @@ describe("PullRequestSnoozeWakeReactor", () => {
         yield* reactor.sweep;
       }).pipe(Effect.provide(harness.layer));
       assert.strictEqual(yield* Ref.get(harness.activityReads), 1);
+    }),
+  );
+
+  const wokenBy = (options: {
+    readonly author: string;
+    readonly commenter: string;
+    readonly viewer: string | null;
+  }) =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness([thread("thread:snoozed", { snoozed: true })], {
+        activity: activityBy(options.author, options.commenter),
+        viewer: options.viewer,
+      });
+      yield* Effect.gen(function* () {
+        const reactor = yield* PullRequestSnoozeWakeReactor.PullRequestSnoozeWakeReactor;
+        yield* reactor.sweep;
+      }).pipe(Effect.provide(harness.layer));
+      return (yield* Ref.get(harness.dispatched)).length > 0;
+    });
+
+  it.effect("ignores the viewer's own remarks on someone else's pull request", () =>
+    Effect.gen(function* () {
+      assert.isFalse(yield* wokenBy({ author: "teammate", commenter: "graham", viewer: "graham" }));
+      assert.isTrue(
+        yield* wokenBy({ author: "teammate", commenter: "teammate", viewer: "graham" }),
+      );
+    }),
+  );
+
+  it.effect("falls back to the author when the viewer cannot be resolved", () =>
+    Effect.gen(function* () {
+      assert.isFalse(yield* wokenBy({ author: "graham", commenter: "graham", viewer: null }));
     }),
   );
 });

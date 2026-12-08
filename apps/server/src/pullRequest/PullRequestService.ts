@@ -255,6 +255,8 @@ export class PullRequestService extends Context.Service<
     readonly activity: (
       input: PullRequestRef,
     ) => Effect.Effect<PullRequestActivity, PullRequestError>;
+    /** The signed-in login on the pull request's host; null when it cannot be resolved. */
+    readonly viewerLogin: (input: PullRequestRef) => Effect.Effect<string | null>;
     /** Emits when the host reports a change; empty where the host has no event feed. */
     readonly changes: (input: PullRequestRef) => Stream.Stream<void>;
     /** Whether the project's checkout is on a forge T3 reads change requests from. */
@@ -1753,6 +1755,12 @@ export const make = Effect.gen(function* () {
               Effect.map(([resolved]) => resolved?.viewer ?? null),
             ),
       ),
+    );
+
+  const viewerLogin: PullRequestService["Service"]["viewerLogin"] = (input) =>
+    requireProject(input).pipe(
+      Effect.flatMap(viewerOf),
+      Effect.orElseSucceed(() => null),
     );
 
   const routingIdentity: PullRequestService["Service"]["routingIdentity"] = Effect.fn(
@@ -4239,6 +4247,7 @@ export const make = Effect.gen(function* () {
       Cache.get(watchFingerprintCache, refCacheKey(input)),
     ),
     activity: credentialCached(activity),
+    viewerLogin,
     changes,
     servesProject,
     addressedProject,
