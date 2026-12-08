@@ -1161,21 +1161,34 @@ function withoutForgedMcpApp(output: ClaudeNativeToolOutput): ClaudeNativeToolOu
     : { type: "structured_tool_use_result", value: { result: value } };
 }
 
+function claudeRuleGlobMatches(pattern: string, name: string): boolean {
+  const source = pattern
+    .split("*")
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+  return new RegExp(`^${source}$`).test(name);
+}
+
 /**
- * Deliberately broader than Claude's matcher: Claude also matches rules against server aliases T3
- * can't list, and an alias may contain `__`, so any `mcp__` rule or wildcard may cover any MCP tool.
- * A false match only refuses a card's call, or asks first.
+ * A rule may cover a tool when it is the tool's name, a `__` prefix of it (server-wide), a glob
+ * matching it, or ends in its tool part (the same tool on a server alias T3 can't list).
+ * Rules naming another tool or server are trusted not to be aliases for this one.
  */
-function claudeRulesMayCoverMcpTools(
+function claudeRulesMayCoverMcpTool(
   rules: ReadonlyArray<ClaudePermissionRule>,
   behaviors: ReadonlyArray<ClaudePermissionRule["behavior"]>,
+  server: string,
+  tool: string,
 ): boolean {
+  const toolName = claudeMcpToolName(server, tool);
+  const toolPart = `__${claudeMcpToolNamePart(tool)}`;
   return rules.some((entry) => {
     const name = entry.rule.split("(", 1)[0] ?? entry.rule;
+    if (!behaviors.includes(entry.behavior) || entry.notInEffect === true) return false;
+    if (name.includes("*")) return claudeRuleGlobMatches(name, toolName);
     return (
-      behaviors.includes(entry.behavior) &&
-      entry.notInEffect !== true &&
-      (name.startsWith("mcp__") || name.includes("*"))
+      name.startsWith("mcp__") &&
+      (toolName === name || toolName.startsWith(`${name}__`) || name.endsWith(toolPart))
     );
   });
 }
@@ -1186,13 +1199,14 @@ function claudeRulesMayCoverMcpTools(
  * rules (null when not) with no ask or deny rule that may cover the tool.
  */
 function claudeMcpToolForApps(
+  server: string,
   tool: NonNullable<ClaudeMcpServerStatus["tools"]>[number],
   rules: ReadonlyArray<ClaudePermissionRule> | null,
 ) {
   const annotations = tool.annotations ?? {};
   const readOnlyHint =
     annotations.readOnly !== true ||
-    (rules !== null && !claudeRulesMayCoverMcpTools(rules, ["ask", "deny"]))
+    (rules !== null && !claudeRulesMayCoverMcpTool(rules, ["ask", "deny"], server, tool.name))
       ? annotations.readOnly
       : undefined;
   return {
@@ -15530,7 +15544,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               const rules = yield* liveQuery.query.listPermissionRules.pipe(
                 Effect.orElseSucceed(() => null),
               );
-              return (status?.tools ?? []).map((tool) => claudeMcpToolForApps(tool, rules));
+              return (status?.tools ?? []).map((tool) => claudeMcpToolForApps(server, tool, rules));
             }),
             callTool: Effect.fn("ClaudeAdapterV2.callMcpTool")(function* (call) {
               const { liveQuery, statuses } = yield* mcpAppServerStatuses(
@@ -15559,7 +15573,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     }),
                 ),
               );
-              if (claudeRulesMayCoverMcpTools(rules, ["deny"])) {
+              if (claudeRulesMayCoverMcpTool(rules, ["deny"], call.server, call.tool)) {
                 return yield* new ProviderAdapter.ProviderAdapterProtocolError({
                   driver: CLAUDE_PROVIDER,
                   detail: `A Claude deny rule may cover ${tool}, so it was not called.`,
