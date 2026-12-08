@@ -47,6 +47,8 @@ import { linkedPullRequestDetailAtom, useSharedPullRequestSummary } from "../sta
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { vcsEnvironment } from "../state/vcs";
 import { useUiStateStore } from "../uiStateStore";
+import { repositoryCode } from "./repositoryCode";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   pullRequestMatchesSearchQuery,
@@ -665,6 +667,7 @@ export function ThreadPullRequestsMiniList({
     pullRequestListLines,
   );
   if (lines.length === 0) return null;
+  const spansRepositories = new Set(lines.map((line) => line.link.repository)).size > 1;
   return (
     <>
       <ul className="flex flex-col gap-1">
@@ -677,6 +680,7 @@ export function ThreadPullRequestsMiniList({
           return (
             <ThreadPullRequestMiniListItem
               key={`${line.link.host}/${line.link.repository}#${line.link.number}`}
+              repository={spansRepositories ? line.link.repository : undefined}
               number={line.link.number}
               url={line.link.url}
               title={snapshot?.title ?? line.link.repository}
@@ -712,6 +716,7 @@ export function ThreadPullRequestsMiniList({
 }
 
 function ThreadPullRequestMiniListItem({
+  repository,
   number,
   url,
   title,
@@ -721,6 +726,7 @@ function ThreadPullRequestMiniListItem({
   onOpenPullRequest,
   children,
 }: {
+  repository?: string | undefined;
   number: number;
   url: string;
   title: string;
@@ -737,6 +743,18 @@ function ThreadPullRequestMiniListItem({
         aria-hidden
         className={cn("size-3 shrink-0", presentation?.toneClassName ?? "stroke-muted-foreground")}
       />
+      {repository === undefined ? null : (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span className="shrink-0 rounded-sm bg-muted px-1 font-mono text-3xs text-muted-foreground" />
+            }
+          >
+            {repositoryCode(repository)}
+          </TooltipTrigger>
+          <TooltipPopup>{repository}</TooltipPopup>
+        </Tooltip>
+      )}
       <span className="shrink-0 font-mono tabular-nums">#{number}</span>
       {reviewDecision === null ? null : (
         <PullRequestReviewDecisionIcon decision={reviewDecision} className="size-3" />

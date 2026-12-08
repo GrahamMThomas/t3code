@@ -11,6 +11,7 @@ const SOURCE_LABEL: Record<ThreadTicketLink["source"], string> = {
   agent: "Linked by the agent",
   branch: "Linked from the branch name",
   manual: "Linked by you",
+  message: "Linked from a pasted URL",
 };
 
 export function threadTicketLabel(link: ThreadTicketLink): string {
