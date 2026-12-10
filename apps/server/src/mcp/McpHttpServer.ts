@@ -290,6 +290,8 @@ const linkedEnvironmentsOff = HttpServerResponse.jsonUnsafe(
   { status: 403, headers: { "cache-control": "no-store" } },
 );
 
+const FORGE_LOOKUP_TIMEOUT = Duration.seconds(1);
+
 const makeMcpAuthMiddleware = Effect.gen(function* () {
   const registry = yield* McpSessionRegistry.McpSessionRegistry;
   const clients = yield* Effect.serviceOption(McpClientAuthenticator);
@@ -346,6 +348,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
                 ? Effect.undefined
                 : pullRequests.value.servesProject(thread.projectId),
             ),
+            // A hosting CLI can be slow, and auth must not outlast the client's connect deadline.
+            Effect.timeoutOption(FORGE_LOOKUP_TIMEOUT),
+            Effect.map(Option.getOrUndefined),
             Effect.orElseSucceed(() => undefined),
           ),
   });

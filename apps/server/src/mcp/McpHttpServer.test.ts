@@ -1986,7 +1986,7 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect(
+it.live(
   "lists watch tools only to threads that are not delegated children, and forge tools only where the project has a forge",
   () =>
     Effect.scoped(
@@ -2011,6 +2011,7 @@ it.effect(
           ["parentToken", scopeFor("parentToken", false)],
           ["childToken", scopeFor("childToken", true)],
           ["noForgeToken", scopeFor("noForgeToken", false)],
+          ["slowForgeToken", scopeFor("slowForgeToken", false)],
         ]);
         const serverLayer = McpHttpServer.layerMcpTransport(
           McpHttpServer.layerPullRequestsToolkit,
@@ -2027,7 +2028,10 @@ it.effect(
               Layer.mock(ProjectService.ProjectService)({}),
               Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
               Layer.mock(PullRequestService.PullRequestService)({
-                servesProject: (projectId) => Effect.succeed(projectId !== "project-noForgeToken"),
+                servesProject: (projectId) =>
+                  projectId === "project-slowForgeToken"
+                    ? Effect.never
+                    : Effect.succeed(projectId !== "project-noForgeToken"),
               }),
               Layer.mock(GitManager.GitManager)({}),
               Layer.mock(Orchestrator.OrchestratorV2)({}),
@@ -2104,6 +2108,8 @@ it.effect(
         expect(
           noForgeTools.filter((name) => name.startsWith("pull_request_") || name.startsWith("ci_")),
         ).toEqual([]);
+        // A forge lookup that never answers leaves the tools listed instead of blocking auth.
+        expect(yield* listedTools("slowForgeToken")).toContain("pull_request_read");
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

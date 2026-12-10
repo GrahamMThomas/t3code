@@ -11,6 +11,7 @@ import { SourceControlProviderError } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 import * as ForgejoCli from "./ForgejoCli.ts";
+import * as ForgejoProcess from "./forgejoProcess.ts";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import {
   combinedAuthOutput,
@@ -111,7 +112,7 @@ export const discovery = {
 
 export const makeDiscovery = Effect.gen(function* () {
   const cli = yield* ForgejoCli.ForgejoCli;
-  const { process } = yield* SourceControlHost.SourceControlHost;
+  const process = yield* ForgejoProcess.make;
   const listLogins = cli.listLogins;
   if (!listLogins) return discovery;
   return {
