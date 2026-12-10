@@ -203,13 +203,19 @@ function resolveConfiguredPrimaryTarget(): PrimaryEnvironmentTarget | null {
       ? swapBaseUrlProtocol(configuredHttpBaseUrl, "wss:", "http-base-url")
       : swapBaseUrlProtocol(configuredHttpBaseUrl!, "ws:", "http-base-url"));
 
-  return {
-    source: "configured",
-    target: {
-      httpBaseUrl: normalizeBaseUrl(resolvedHttpBaseUrl, "configured", "http-base-url"),
-      wsBaseUrl: normalizeBaseUrl(resolvedWsBaseUrl, "configured", "websocket-base-url"),
-    },
-  };
+  const httpBaseUrl = normalizeBaseUrl(resolvedHttpBaseUrl, "configured", "http-base-url");
+  const wsBaseUrl = normalizeBaseUrl(resolvedWsBaseUrl, "configured", "websocket-base-url");
+  if (isPageOpenedRemotely() && isLoopbackHostname(new URL(httpBaseUrl).hostname)) {
+    return null;
+  }
+
+  return { source: "configured", target: { httpBaseUrl, wsBaseUrl } };
+}
+
+/** On a phone, a loopback URL baked into a dev build would name the phone itself. */
+function isPageOpenedRemotely(): boolean {
+  const { protocol, hostname } = window.location;
+  return (protocol === "http:" || protocol === "https:") && !isLoopbackHostname(hostname);
 }
 
 function resolveWindowOriginPrimaryTarget(): PrimaryEnvironmentTarget {
