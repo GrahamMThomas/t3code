@@ -97,12 +97,15 @@ export const make = Effect.gen(function* () {
         }
       }
 
+      // The agent's working checkout counts too: the live git view follows the agent into it.
       const threads = yield* sql<{ readonly worktreePath: string; readonly projectId: string }>`
-        SELECT DISTINCT
-          json_extract(payload_json, '$.worktreePath') AS "worktreePath",
-          project_id AS "projectId"
-        FROM orchestration_v2_projection_threads
-        WHERE deleted_at IS NULL AND json_extract(payload_json, '$.worktreePath') IS NOT NULL
+        SELECT DISTINCT checkout.value AS "worktreePath", threads.project_id AS "projectId"
+        FROM orchestration_v2_projection_threads AS threads,
+          json_each(json_array(
+            json_extract(threads.payload_json, '$.worktreePath'),
+            json_extract(threads.payload_json, '$.workingCheckoutPath')
+          )) AS checkout
+        WHERE threads.deleted_at IS NULL AND checkout.value IS NOT NULL
       `.pipe(
         NodeSqliteClient.readOnly,
         Effect.orElseSucceed(() => []),

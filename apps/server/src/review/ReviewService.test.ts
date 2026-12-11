@@ -24,7 +24,11 @@ function layer(input: {
   readonly projectRoots?: ReadonlyArray<string> | "unavailable";
   /** Tracked by the first project. */
   readonly trackedFolders?: ReadonlyArray<string>;
-  readonly threadWorktrees?: ReadonlyArray<{ worktreePath: string; deleted?: boolean }>;
+  readonly threadWorktrees?: ReadonlyArray<{
+    worktreePath?: string;
+    workingCheckoutPath?: string;
+    deleted?: boolean;
+  }>;
   readonly gitWorktrees?: ReadonlyArray<string>;
 }) {
   const projectRoots = input.projectRoots ?? [];
@@ -43,7 +47,12 @@ function layer(input: {
                 ${`thread-${index}`}, 'project-0', 'Thread', 'codex', 'full-access', 'default',
                 '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z',
                 ${thread.deleted ? "2026-01-02T00:00:00.000Z" : null},
-                ${JSON.stringify({ worktreePath: thread.worktreePath })}
+                ${JSON.stringify({
+                  worktreePath: thread.worktreePath ?? null,
+                  ...(thread.workingCheckoutPath === undefined
+                    ? {}
+                    : { workingCheckoutPath: thread.workingCheckoutPath }),
+                })}
               )
             `;
           }
@@ -282,6 +291,44 @@ describe("ReviewService", () => {
         assert.strictEqual((yield* review(cwd)).cwd, cwd);
       }
       for (const cwd of [deleted, unbound, claimed, `${process.cwd()}/t3-review-relative`]) {
+        const error = yield* review(cwd).pipe(Effect.flip);
+        assert.strictEqual(error._tag, "VcsRepositoryDetectionError");
+      }
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("allows the project worktree a thread's agent works in, and no other folder", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-workspace-" });
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-base-" });
+      const project = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-project-" });
+      const slot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-slot-" });
+      const elsewhere = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-elsewhere-" });
+      const deleted = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-deleted-" });
+
+      const review = (cwd: string) =>
+        Effect.gen(function* () {
+          const service = yield* ReviewService.ReviewService;
+          return yield* service.getDiffPreview({ cwd });
+        }).pipe(
+          Effect.provide(
+            layer({
+              workspaceRoot,
+              baseDir,
+              projectRoots: [project],
+              gitWorktrees: [project, slot, deleted],
+              threadWorktrees: [
+                { workingCheckoutPath: slot },
+                { workingCheckoutPath: elsewhere },
+                { workingCheckoutPath: deleted, deleted: true },
+              ],
+            }),
+          ),
+        );
+
+      assert.strictEqual((yield* review(slot)).cwd, slot);
+      for (const cwd of [elsewhere, deleted]) {
         const error = yield* review(cwd).pipe(Effect.flip);
         assert.strictEqual(error._tag, "VcsRepositoryDetectionError");
       }
