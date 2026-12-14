@@ -17,7 +17,13 @@ interface Sidecar {
   readonly requires: ReadonlyArray<string>;
 }
 
-const sidecars = Effect.gen(function* () {
+// Lab mode subscribes to the lab event bus; the Docker Forgejo posts webhooks instead.
+const harbordSecrets = (env: NodeJS.ProcessEnv): ReadonlyArray<string> =>
+  env.LOCAL_REVIEW_FORGEJO === "lab"
+    ? [".ssh/forgejo-lab-agent-token", ".ssh/mqtt-harbord-password"]
+    : [".ssh/forgejo-webhook-secret"];
+
+const sidecars = Effect.fn("Sidecars.sidecars")(function* (env: NodeJS.ProcessEnv) {
   const path = yield* Path.Path;
   const bootstrap = path.join(NodeOS.homedir(), "repos/system-bootstrap");
   const harbord: Sidecar = {
@@ -25,7 +31,7 @@ const sidecars = Effect.gen(function* () {
     command: "python3",
     script: path.join(bootstrap, "agentic_workflow/harbord/harbord.py"),
     args: [],
-    requires: [path.join(NodeOS.homedir(), ".ssh/forgejo-webhook-secret")],
+    requires: harbordSecrets(env).map((file) => path.join(NodeOS.homedir(), file)),
   };
   const t3Sync: Sidecar = {
     name: "t3-sync",
@@ -48,8 +54,10 @@ const firstMissingFile = Effect.fn("Sidecars.firstMissingFile")(function* (
   return undefined;
 });
 
-const installedSidecars = Effect.gen(function* () {
-  const list = yield* sidecars;
+const installedSidecars = Effect.fn("Sidecars.installedSidecars")(function* (
+  env: NodeJS.ProcessEnv,
+) {
+  const list = yield* sidecars(env);
   return yield* Effect.filter(list, (sidecar) =>
     Effect.gen(function* () {
       const missing = yield* firstMissingFile([sidecar.script, ...sidecar.requires]);
@@ -104,7 +112,7 @@ const supervise = (sidecar: Sidecar, env: NodeJS.ProcessEnv) =>
 
 /** Runs every sidecar until the dev runner's scope closes, restarting each one that exits. */
 export const runSidecars = (env: NodeJS.ProcessEnv) =>
-  Effect.flatMap(installedSidecars, (list) =>
+  Effect.flatMap(installedSidecars(env), (list) =>
     Effect.forEach(list, (sidecar) => supervise(sidecar, env), {
       concurrency: "unbounded",
       discard: true,
