@@ -431,7 +431,7 @@ class DecodeOtlpTraceRecordsError extends Schema.TaggedError<DecodeOtlpTraceReco
   { cause: Schema.Defect() },
 ) {}
 
-// Tracing once-per-second renderer exports would create more spans than it forwards.
+// Renderer exports arrive every second; tracing them would create more spans than they forward, and logging them floods the dev console.
 export const layerOtlpTracesProxyRoute = HttpRouter.add(
   "POST",
   OTLP_TRACES_PROXY_PATH,
@@ -483,6 +483,7 @@ export const layerOtlpTracesProxyRoute = HttpRouter.add(
       EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
     }),
     Effect.withTracerEnabled(false),
+    HttpMiddleware.withLoggerDisabled,
   ),
 );
 
