@@ -17,7 +17,13 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
 import { AiError, McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
-import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  HttpBody,
+  HttpMiddleware,
+  HttpRouter,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 import {
   AuthSessionId,
   DeviceToolError,
@@ -401,7 +407,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     };
   });
   // Untraced: a span here would wrap the tool call; the HTTP server span already covers it.
+  // No request log: each `t3` CLI call opens and closes a whole MCP session, flooding INFO.
   return Effect.fnUntraced(function* (httpEffect) {
+    yield* HttpMiddleware.withLoggerDisabled(Effect.void);
     const request = yield* HttpServerRequest.HttpServerRequest;
     // The transport allows no browser Origin; refuse it before credentials, as the MCP spec requires.
     if (request.headers.origin !== undefined) return HttpServerResponse.empty({ status: 403 });
