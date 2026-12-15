@@ -5109,65 +5109,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
-  it.effect("releases every watch without a wake or a host read", () =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const threadId = ThreadId.make("runtime-pull-request-watch-release");
-      const projectId = ProjectId.make("pr-watch-release-project");
-      yield* seedProject({
-        projectId,
-        title: "Watch release",
-        workspaceRoot: "/workspace/watch-release",
-        defaultModelSelection: null,
-        createdAt: "2026-10-01T00:00:00.000Z",
-      });
-      yield* orchestrator.dispatch({
-        type: "thread.create",
-        createdBy: "user",
-        creationSource: "web",
-        commandId: CommandId.make("pr-watch-release-create"),
-        threadId,
-        projectId,
-        title: "Watch release",
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: null,
-        worktreePath: null,
-      });
-      yield* orchestrator.dispatch({
-        type: "thread.pull-request.watch",
-        commandId: CommandId.make("pr-watch-release-start"),
-        threadId,
-        host: "github.com",
-        repository: "pingdotgg/t3code",
-        number: 16,
-        watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/16", source: "agent" },
-      });
-      const reactor = yield* PullRequestWatchReactor.make.pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            NodeServices.layer,
-            NodeCrypto.layer,
-            Layer.mock(PullRequestService.PullRequestService)({
-              detail: () => Effect.die("releasing a watch must not read the host"),
-            }),
-          ),
-        ),
-      );
-      yield* reactor.releaseAll;
-
-      const link = (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0];
-      assert.strictEqual(link?.number, 16);
-      assert.isUndefined(link?.watch);
-      const wakes = (yield* orchestrator.getThreadRecords(threadId, ["messages"])).messages.filter(
-        (message) => message.notification != null,
-      );
-      assert.deepEqual(wakes, []);
-    }),
-  );
-
   it.effect.each([
     // The agent's merge of #19 needs no wake, but its command did not close #20.
     { name: "completed", status: "completed", wakes: ["#20: closed, stopped watching"] },

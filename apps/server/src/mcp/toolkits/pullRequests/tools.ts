@@ -393,7 +393,7 @@ const ListThreadPullRequestsTool = Tool.make("list_thread_pull_requests", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, false);
 
-// harbord wakes threads on PR news, so agents get no watch tools; the server releases old watches.
+// harbord wakes threads on PR news, so agents get no watch tools.
 const watchToolsHidden = (): boolean => false;
 
 const WatchPullRequestInput = Schema.Struct({

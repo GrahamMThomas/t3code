@@ -9,7 +9,6 @@ import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestSnoozeWakeReactor from "./orchestration-v2/PullRequestSnoozeWakeReactor.ts";
-import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as TicketBranchLinkReactor from "./orchestration-v2/TicketBranchLinkReactor.ts";
 import * as TicketExternalLinkReactor from "./orchestration-v2/TicketExternalLinkReactor.ts";
@@ -768,17 +767,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provide(layerPullRequestService),
     Layer.provide(ProjectionStoreV2.layer),
   ),
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const service = yield* PullRequestWatchReactor.PullRequestWatchReactor;
-      // harbord wakes threads on PR news instead; a watch left behind would hold its thread.
-      yield* ServerActivation.forkParked(service.releaseAll);
-    }),
-  ).pipe(
-    Layer.provide(PullRequestWatchReactor.layer),
-    Layer.provide(layerPullRequestService),
-    Layer.provide(ProjectionStoreV2.layer),
-  ),
+  // No PullRequestWatchReactor: harbord wakes threads on PR news.
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* PullRequestSnoozeWakeReactor.PullRequestSnoozeWakeReactor;

@@ -234,13 +234,12 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
   );
 }
 
+/** @public Not started: harbord wakes threads on PR news. Kept to ease upstream merges. */
 export class PullRequestWatchReactor extends Context.Service<
   PullRequestWatchReactor,
   {
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
     readonly sweep: Effect.Effect<void>;
-    /** Ends every watch without a wake, for a server that does not run watches. */
-    readonly releaseAll: Effect.Effect<void>;
   }
 >()("t3/orchestration-v2/PullRequestWatchReactor") {}
 
@@ -781,26 +780,17 @@ export const make = Effect.gen(function* () {
 
   /** Every watch, or with `changed`, only that pull request's after its host reported a change. */
   // The sweep and change reads each name their own span.
-  const watchTargets = (changed: string | undefined) =>
-    projections
-      .getThreadsWithPullRequests()
-      .pipe(
-        Effect.map((threads) =>
-          threads.flatMap((thread) =>
-            visibleThreadPullRequests(thread.pullRequests ?? []).flatMap(
-              (link): Array<WatchTarget> =>
-                link.watch === undefined ||
-                (changed !== undefined && threadPullRequestKeyOf(link) !== changed)
-                  ? []
-                  : [{ thread, link, watch: link.watch }],
-            ),
-          ),
-        ),
-      );
-
   const pass = Effect.fnUntraced(function* (changed: string | undefined) {
     held = [];
-    const targets = yield* watchTargets(changed);
+    const threads = yield* projections.getThreadsWithPullRequests();
+    const targets = threads.flatMap((thread) =>
+      visibleThreadPullRequests(thread.pullRequests ?? []).flatMap((link) =>
+        link.watch === undefined ||
+        (changed !== undefined && threadPullRequestKeyOf(link) !== changed)
+          ? []
+          : [{ thread, link, watch: link.watch }],
+      ),
+    );
     if (changed === undefined) {
       const present = new Set(targets.map(lifeKey));
       yield* Effect.forEach(
@@ -1013,27 +1003,8 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  const releaseAll = watchTargets(undefined).pipe(
-    Effect.flatMap((targets) =>
-      Effect.forEach(
-        targets,
-        (target) =>
-          record(target, null).pipe(
-            Effect.catchCause(
-              logFailure("pull request watch release failed", {
-                threadId: target.thread.id,
-                pullRequest: threadPullRequestKeyOf(target.link),
-              }),
-            ),
-          ),
-        { discard: true },
-      ),
-    ),
-    Effect.catchCause(logFailure("pull request watch release failed", {})),
-    Effect.withSpan("PullRequestWatchReactor.releaseAll"),
-  );
-
-  return { start, sweep, releaseAll } satisfies PullRequestWatchReactor["Service"];
+  return { start, sweep } satisfies PullRequestWatchReactor["Service"];
 });
 
+/** @public */
 export const layer = Layer.effect(PullRequestWatchReactor, make);
