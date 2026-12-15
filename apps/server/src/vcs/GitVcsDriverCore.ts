@@ -131,6 +131,14 @@ const STATUS_UPSTREAM_REFRESH_INTERVAL = Duration.seconds(15);
 const STATUS_UPSTREAM_REFRESH_TIMEOUT = Duration.seconds(5);
 const PUSH_HOOKS_START_TIMEOUT = Duration.seconds(10);
 const STATUS_UPSTREAM_FETCH_TIMEOUT = Duration.minutes(5);
+const SEALED_STATUS_FETCH_OPERATION = "GitVcsDriver.fetchRemoteForStatus";
+// The sealed fetch fails by design when the remote moves after the dry run; the next poll retries.
+const isSealedStatusFetchFailure = (cause: Cause.Cause<GitCommandError>): boolean =>
+  Cause.findErrorOption(cause).pipe(
+    Option.exists(
+      (error) => error.operation === SEALED_STATUS_FETCH_OPERATION && error.exitCode !== undefined,
+    ),
+  );
 
 const STATUS_UPSTREAM_REFRESH_FAILURE_BASE_COOLDOWN = Duration.seconds(30);
 const STATUS_UPSTREAM_REFRESH_FAILURE_MAX_COOLDOWN = Duration.minutes(15);
@@ -1947,7 +1955,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         yield* fileSystem.makeDirectory(sealedObjects);
         yield* fileSystem.writeFileString(path.join(sealedObjects, "pack"), "");
         yield* executeGit(
-          "GitVcsDriver.fetchRemoteForStatus",
+          SEALED_STATUS_FETCH_OPERATION,
           fetchCwd,
           ["-c", "fetch.unpackLimit=1", ...fetchArgs("--quiet")],
           options(sealedObjects),
@@ -2004,7 +2012,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             }),
           ),
           Effect.tapError(() => recordStatusRemoteRefreshFailure(key)),
-          Effect.tapCause((cause) => Effect.logWarning("Background Git fetch failed", cause)),
+          Effect.tapCause((cause) =>
+            isSealedStatusFetchFailure(cause)
+              ? Effect.logDebug("Background Git fetch raced a remote update", cause)
+              : Effect.logWarning("Background Git fetch failed", cause),
+          ),
         );
         const started = yield* Effect.raceFirst(
           Effect.uninterruptibleMask((restore) =>
