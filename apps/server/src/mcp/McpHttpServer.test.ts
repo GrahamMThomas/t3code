@@ -2082,16 +2082,13 @@ it.live(
 
         const parentTools = yield* listedTools("parentToken");
         const childTools = yield* listedTools("childToken");
-        expect(parentTools).toEqual(
-          expect.arrayContaining([
-            "link_pull_request",
-            "watch_pull_request",
-            "unwatch_pull_request",
-          ]),
-        );
+        expect(parentTools).toContain("link_pull_request");
+        // harbord wakes threads on PR news, so no thread gets the watch tools.
+        for (const tools of [parentTools, childTools]) {
+          expect(tools).not.toContain("watch_pull_request");
+          expect(tools).not.toContain("unwatch_pull_request");
+        }
         expect(childTools).toContain("link_pull_request");
-        expect(childTools).not.toContain("watch_pull_request");
-        expect(childTools).not.toContain("unwatch_pull_request");
         expect(parentTools).toEqual(
           expect.arrayContaining([
             "pull_request_read",
@@ -2102,9 +2099,7 @@ it.live(
           ]),
         );
         const noForgeTools = yield* listedTools("noForgeToken");
-        expect(noForgeTools).toEqual(
-          expect.arrayContaining(["link_pull_request", "watch_pull_request"]),
-        );
+        expect(noForgeTools).toContain("link_pull_request");
         expect(
           noForgeTools.filter((name) => name.startsWith("pull_request_") || name.startsWith("ci_")),
         ).toEqual([]);

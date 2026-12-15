@@ -771,7 +771,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* PullRequestWatchReactor.PullRequestWatchReactor;
-      yield* service.start();
+      // harbord wakes threads on PR news instead; a watch left behind would hold its thread.
+      yield* ServerActivation.forkParked(service.releaseAll);
     }),
   ).pipe(
     Layer.provide(PullRequestWatchReactor.layer),
