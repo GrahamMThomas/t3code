@@ -1,5 +1,7 @@
 import * as NodeOS from "node:os";
 
+import * as HostProcess from "@t3tools/shared/HostProcess";
+
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -11,6 +13,8 @@ import { ChildProcess } from "effect/process";
 interface Sidecar {
   readonly name: string;
   readonly command: string;
+  /** Arguments that go before the script, such as a launcher's flags. */
+  readonly commandArgs: ReadonlyArray<string>;
   readonly script: string;
   readonly args: ReadonlyArray<string>;
   /** Files the sidecar cannot start without, besides its script. */
@@ -26,16 +30,20 @@ const harbordSecrets = (env: NodeJS.ProcessEnv): ReadonlyArray<string> =>
 const sidecars = Effect.fn("Sidecars.sidecars")(function* (env: NodeJS.ProcessEnv) {
   const path = yield* Path.Path;
   const bootstrap = path.join(NodeOS.homedir(), "repos/system-bootstrap");
+  const harbordProject = path.join(bootstrap, "agentic_workflow/harbord");
+  // harbord is a uv project: `uv run` installs its libraries before it starts.
   const harbord: Sidecar = {
     name: "harbord",
-    command: "python3",
-    script: path.join(bootstrap, "agentic_workflow/harbord/harbord.py"),
+    command: "uv",
+    commandArgs: ["run", "--project", harbordProject],
+    script: path.join(harbordProject, "harbord.py"),
     args: [],
     requires: harbordSecrets(env).map((file) => path.join(NodeOS.homedir(), file)),
   };
   const t3Sync: Sidecar = {
     name: "t3-sync",
     command: "python3",
+    commandArgs: [],
     script: path.join(bootstrap, "t3/sync.py"),
     args: ["watch"],
     requires: [],
@@ -54,12 +62,39 @@ const firstMissingFile = Effect.fn("Sidecars.firstMissingFile")(function* (
   return undefined;
 });
 
+// The lookup the spawning shell does, so a missing launcher skips the sidecar instead of crash-looping it.
+const commandOnPath = Effect.fn("Sidecars.commandOnPath")(function* (
+  command: string,
+  env: NodeJS.ProcessEnv,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const windows = (yield* HostProcess.Platform) === "win32";
+  const extensions = windows ? ["", ...(env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")] : [""];
+  const dirs = (env.PATH ?? env.Path ?? "").split(windows ? ";" : ":").filter((dir) => dir !== "");
+  for (const dir of dirs) {
+    for (const extension of extensions) {
+      const found = yield* fs
+        .exists(path.join(dir, command + extension))
+        .pipe(Effect.orElseSucceed(() => false));
+      if (found) return true;
+    }
+  }
+  return false;
+});
+
 const installedSidecars = Effect.fn("Sidecars.installedSidecars")(function* (
   env: NodeJS.ProcessEnv,
 ) {
   const list = yield* sidecars(env);
   return yield* Effect.filter(list, (sidecar) =>
     Effect.gen(function* () {
+      if (!(yield* commandOnPath(sidecar.command, env))) {
+        yield* Effect.logInfo(
+          `[dev-runner] sidecar ${sidecar.name} skipped: ${sidecar.command} is not on PATH`,
+        );
+        return false;
+      }
       const missing = yield* firstMissingFile([sidecar.script, ...sidecar.requires]);
       if (missing === undefined) return true;
       yield* Effect.logInfo(`[dev-runner] sidecar ${sidecar.name} skipped: ${missing} not found`);
@@ -79,8 +114,15 @@ class SidecarExitedError extends Schema.TaggedError<SidecarExitedError>()("Sidec
 }) {}
 
 // Through a shell so version-manager shims resolve as in a terminal; pyenv-win's are .bat files.
+const quoted = (arg: string): string => `"${arg}"`;
+
 const shellCommand = (sidecar: Sidecar): string =>
-  [sidecar.command, `"${sidecar.script}"`, ...sidecar.args].join(" ");
+  [
+    sidecar.command,
+    ...sidecar.commandArgs.map(quoted),
+    quoted(sidecar.script),
+    ...sidecar.args,
+  ].join(" ");
 
 const runOnce = (sidecar: Sidecar, env: NodeJS.ProcessEnv) =>
   Effect.scoped(
