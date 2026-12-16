@@ -917,6 +917,53 @@ it.effect("an MCP pin lands above every existing pin, as a client pin does", () 
   );
 });
 
+it.effect("a client caller adds and removes a thread tag", () => {
+  const dispatched: Array<OrchestrationV2ServerCommand> = [];
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const tag = (tagged: boolean) =>
+      server
+        .callTool({
+          name: "t3_thread_tag",
+          arguments: { threadId: "tag-target", tag: "wake:ci", tagged },
+        })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, clientScope("auto")),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+
+    expect((yield* tag(true)).isError).toBe(false);
+    expect((yield* tag(false)).isError).toBe(false);
+    expect(dispatched).toMatchObject([
+      { type: "thread.tag.set", threadId: "tag-target", tag: "wake:ci", tagged: true },
+      { type: "thread.tag.set", threadId: "tag-target", tag: "wake:ci", tagged: false },
+    ]);
+  }).pipe(
+    Effect.provide(
+      layerThreadToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            getThreadShell: (id) =>
+              Effect.succeed(McpToolAccessTestkit.liveThreadShell(id, { runtimeMode: "auto" })),
+            getProjectThreadRecords: ({ threadId: id }) =>
+              Effect.succeed(
+                McpToolAccessTestkit.idleThreadProjection(
+                  McpToolAccessTestkit.liveThreadShell(id, { runtimeMode: "auto" }),
+                ),
+              ),
+            dispatch: (command) => {
+              dispatched.push(command);
+              return Effect.succeed({ sequence: dispatched.length, storedEvents: [] });
+            },
+          }),
+        ),
+      ),
+    ),
+  );
+});
+
 it.effect("search names the calling thread, so an agent can tell its own match apart", () =>
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;

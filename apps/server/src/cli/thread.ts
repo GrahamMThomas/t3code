@@ -38,6 +38,7 @@ import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { unsetInheritedRepositoryEnv } from "../vcs/VcsProcess.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { threadLinkCommand } from "../mods/threadLinkCommand.ts";
+import { threadTagCommand } from "../mods/threadTagCommand.ts";
 
 /**
  * Short enough that a run which stops to ask the user something is noticed
@@ -1119,5 +1120,6 @@ export const threadCommand = Command.make("thread").pipe(
     threadSendCommand,
     threadShowCommand,
     threadLinkCommand,
+    threadTagCommand,
   ]),
 );

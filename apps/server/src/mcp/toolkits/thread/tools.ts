@@ -16,6 +16,7 @@ import {
   OrchestratorMcpFailure,
   OrchestrationV2DispatchCommandResult,
   ThreadId,
+  ThreadTag,
   RunId,
   NonNegativeInt,
   ProjectId,
@@ -109,6 +110,21 @@ const QueueTool = Tool.make("t3_queue", {
     OrchestrationV2DispatchCommandResult,
   ]),
 }).annotate(Tool.Destructive, true);
+
+// Outside processes such as harbord label a thread through `t3 thread tag`; agents never see it.
+const ThreadTagTool = Tool.make("t3_thread_tag", {
+  ...commandTool,
+  description: "Add a tag to a thread, or remove it with `tagged: false`.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    threadId: ThreadId,
+    tag: ThreadTag,
+    tagged: Schema.Boolean,
+  }),
+})
+  .annotate(Tool.Title, "Tag a thread")
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromThreads);
 
 const question = Schema.Struct({
   id: Schema.String,
@@ -262,6 +278,7 @@ export const ThreadToolkit = Toolkit.make(
   ThreadConfigureTool,
   ThreadTransferTool,
   ThreadOrganizeTool,
+  ThreadTagTool,
   PendingRequestTool,
   QueueTool,
   SubmitOutputTool,
