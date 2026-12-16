@@ -574,3 +574,79 @@ describe("sidebar settled pagination", () => {
     expect(screen.container.querySelectorAll("[data-thread-item]")).toHaveLength(loadedRows);
   });
 });
+
+describe("sidebar handoff trees", () => {
+  it("draws handed-off threads under their parent and folds them away", async () => {
+    const activeProject = project("active");
+    const planner = threadShell(activeProject.id, 1);
+    const handoff = (index: number, settled: boolean) =>
+      makeThreadFixture({
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+        id: ThreadId.make(`handoff-${index}`),
+        title: `Handoff ${index}`,
+        lineage: {
+          rootThreadId: ThreadId.make(`handoff-${index}`),
+          parentThreadId: planner.id,
+          relationshipToParent: "handoff",
+        },
+        ...(settled
+          ? { settledOverride: "settled" as const, settledAt: "2026-01-01T00:00:00.000Z" }
+          : {}),
+      });
+    const threads = [
+      handoff(1, false),
+      threadShell(activeProject.id, 2),
+      planner,
+      handoff(2, true),
+    ];
+    const routeThreadRef = { environmentId: activeProject.environmentId, threadId: planner.id };
+    vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: {
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+      },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef,
+    });
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          activeProject.environmentId,
+          {
+            scratchWorkspaceRoot: null,
+            shellThreadFamilies: false,
+          } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("Handoff 2").first()).toBeInTheDocument();
+    const rowOrder = () =>
+      [...screen.container.querySelectorAll<HTMLElement>("[data-thread-item]")].map((row) =>
+        row.dataset.threadItem?.split(":").at(-1),
+      );
+    // The settled child leaves the Settled shelf to sit in its parent's tree.
+    expect(rowOrder()).toEqual(["thread-1", "handoff-1", "handoff-2", "thread-2"]);
+    await expect.element(screen.getByText("1 open")).toBeInTheDocument();
+
+    await act(() =>
+      (
+        screen.getByRole("button", { name: "Hide handed-off threads" }).element() as HTMLElement
+      ).click(),
+    );
+    expect(rowOrder()).toEqual(["thread-1", "thread-2"]);
+  });
+});

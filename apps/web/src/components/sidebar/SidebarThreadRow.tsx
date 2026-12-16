@@ -139,6 +139,13 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { modSidebar } from "~/mods/sidebar/config";
 import { ThreadCallsignBadge } from "~/mods/sidebar/ThreadCallsignBadge";
+import {
+  type SidebarTreeTrunk,
+  ThreadTreeConnector,
+  ThreadTreeOpenCount,
+  TREE_CHILD_INSET_CLASS,
+} from "~/mods/sidebar/ThreadTreeConnector";
+import type { SidebarTreeRole } from "~/mods/sidebar/threadTree";
 import { ThreadWakeReasonLabel, useWakeReasonLabel } from "~/mods/sidebar/ThreadWakeReasonLabel";
 import { topWakeReason } from "~/mods/sidebar/wakeReason";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
@@ -667,6 +674,10 @@ type SidebarThreadRowProps = {
   onUnpin: (threadRef: ScopedThreadRef) => void;
   onAcknowledgeWoke: (threadRef: ScopedThreadRef, visitedAt: string) => void;
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
+  /** Where the row sits in a handoff tree, or null outside one. */
+  treeRole: SidebarTreeRole | null;
+  treeTrunk: SidebarTreeTrunk;
+  onToggleTreeFold: (parentKey: string) => void;
 };
 
 // Mounted only while renaming, so each rename starts uncommitted.
@@ -892,6 +903,22 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                         }
                       : null;
   const isWokeStatus = topStatus?.icon === "woke";
+  const { treeRole } = props;
+  const treeChild = treeRole?.kind === "child";
+  // A sleeping parent shows how many of its handed-off threads are still open.
+  const treeOpenCount =
+    treeRole?.kind === "parent" && treeRole.openCount > 0 && topStatus === null
+      ? treeRole.openCount
+      : null;
+  const treeConnector =
+    treeRole === null ? null : (
+      <ThreadTreeConnector
+        role={treeRole}
+        trunk={props.treeTrunk}
+        threadKey={threadKey}
+        onToggleFold={props.onToggleTreeFold}
+      />
+    );
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1370,9 +1397,11 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
         className={cn(
           "list-none [content-visibility:auto] [contain-intrinsic-size:auto_--spacing(9)]",
           metaLine !== null && multiline && "[contain-intrinsic-size:auto_--spacing(13.5)]",
+          treeConnector !== null && "relative",
           sortable?.isDragging && "relative z-20",
         )}
       >
+        {treeConnector}
         <ThreadHoverCardTrigger
           card={detailsTooltip}
           disabled={isRenaming || sortable?.isDragging}
@@ -1394,6 +1423,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
                 inFolder && "ps-9",
+                treeChild && !inFolder && TREE_CHILD_INSET_CLASS[props.treeTrunk],
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -1423,6 +1453,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
             {draftIndicator}
             {title}
             {multiline ? titleLineIcons : null}
+            {/* A settled child's one-liner still shows its PR. */}
+            {variant === "slim" && treeChild ? prBadge : null}
             {pinIndicator}
             {multiline ? null : terminalStatusIcon}
             {multiline ? null : issueBadge}
@@ -1463,6 +1495,10 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                       className="text-xs"
                       iconClassName="size-3"
                     />
+                  ) : treeOpenCount !== null && !isWoke ? (
+                    <span className="text-xs">
+                      <ThreadTreeOpenCount count={treeOpenCount} iconClassName="size-3" />
+                    </span>
                   ) : (inFolder ? isWokeStatus : isWoke) ? (
                     <SharedTooltipTrigger
                       render={
@@ -1590,9 +1626,11 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
       className={cn(
         "list-none py-0.5 [content-visibility:auto] [contain-intrinsic-size:auto_78px]",
         metaLineEmpty && "[contain-intrinsic-size:auto_60px]",
+        treeConnector !== null && "relative",
         sortable?.isDragging && "relative z-20",
       )}
     >
+      {treeConnector}
       <ThreadHoverCardTrigger
         card={detailsTooltip}
         disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging}
@@ -1620,12 +1658,18 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
       >
         <div
           className={cn(
-            "relative z-10 min-h-[4.875rem] ps-14 pe-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            "relative z-10 min-h-[4.875rem] pe-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            treeChild ? "ps-20" : "ps-14",
             metaLineEmpty && "min-h-0",
           )}
         >
-          <span className="absolute inset-y-0 start-1.5 flex items-center">
-            <ThreadCallsignBadge threadId={thread.id} />
+          <span
+            className={cn(
+              "absolute inset-y-0 flex items-center",
+              treeChild ? "start-10" : "start-1.5",
+            )}
+          >
+            <ThreadCallsignBadge threadId={thread.id} compact={treeChild} />
           </span>
           <div className="flex h-5 min-w-0 items-center gap-1.5">
             {draftIndicator}
@@ -1664,6 +1708,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                     <PendingSyncLabel />
                   ) : wakeReason !== null ? (
                     <ThreadWakeReasonLabel reason={wakeReason} iconClassName="size-4" />
+                  ) : treeOpenCount !== null ? (
+                    <ThreadTreeOpenCount count={treeOpenCount} iconClassName="size-4" />
                   ) : topStatus ? (
                     isWokeStatus ? (
                       <SharedTooltipTrigger

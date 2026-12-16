@@ -7,7 +7,7 @@ import * as DateTime from "effect/DateTime";
 
 import type { ThreadStructure } from "./models.ts";
 
-export type ThreadRelationshipKind = "parent" | "fork" | "subagent" | "transfer";
+export type ThreadRelationshipKind = "parent" | "fork" | "subagent" | "handoff" | "transfer";
 
 export interface ThreadRelationshipNode {
   readonly threadId: ThreadId;
@@ -95,7 +95,11 @@ export function deriveThreadRelationshipGraph(input: {
     addEdge({
       sourceThreadId: parentThreadId,
       targetThreadId: thread.id,
-      kind: thread.lineage.relationshipToParent === "subagent" ? "subagent" : "fork",
+      kind:
+        thread.lineage.relationshipToParent === "subagent" ||
+        thread.lineage.relationshipToParent === "handoff"
+          ? thread.lineage.relationshipToParent
+          : "fork",
       status: thread.activityRunStatus ?? thread.status,
     });
   }

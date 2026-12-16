@@ -46,6 +46,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-search";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
+import { layoutHandoffTrees, nestHandoffTrees } from "~/mods/sidebar/threadTree";
 import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
@@ -341,6 +342,7 @@ const sidebarProviderEntriesAtom = Atom.make((get) => {
 
 const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
 const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
+const EMPTY_TREE_KEYS: ReadonlySet<string> = new Set();
 const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
 const SETTLED_TAIL_INITIAL_COUNT = 10;
@@ -457,7 +459,7 @@ function useSidebarThreads(input: {
     folderGroups,
     keepEmptyFolders: keepEmpty,
   } = input;
-  const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
+  const shelfRouteRowKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
   const workingShelfEnabled =
     useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
@@ -508,8 +510,38 @@ function useSidebarThreads(input: {
     clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
-  const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
-    partition;
+  const [foldedTreeKeys, setFoldedTreeKeys] = useState<ReadonlySet<string>>(EMPTY_TREE_KEYS);
+  const trees = nestHandoffTrees(
+    {
+      pinned: partition.pinnedThreads,
+      active: partition.activeThreads,
+      working: partition.workingThreads,
+      snoozed: partition.snoozedThreads,
+      settled: partition.settledThreads,
+    },
+    isThreadWorking,
+  );
+  const {
+    pinned: pinnedThreads,
+    active: activeThreads,
+    working: workingThreads,
+    snoozed: snoozedThreads,
+    settled: settledThreads,
+  } = trees.sections;
+  // A collapsed shelf or folder still shows the open thread's whole tree.
+  const treeRootKey = (key: string | null) =>
+    key === null ? null : (trees.parentKeyByChildKey.get(key) ?? key);
+  const treeLayout = layoutHandoffTrees(trees.treeByParentKey, {
+    foldedKeys: foldedTreeKeys,
+    routeThreadKey: routeRowThreadKey,
+  });
+  const withTreeChildren = (list: readonly EnvironmentThreadShell[]) =>
+    list.flatMap((thread) => [
+      thread,
+      ...(treeLayout.childThreadsByParentKey.get(threadShellKey(thread)) ?? EMPTY_THREADS),
+    ]);
+  const shelfRouteThreadKey = treeRootKey(shelfRouteRowKey);
+  const routeTreeKey = treeRootKey(routeRowThreadKey);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: olderSettledScopes([...serverConfigs.keys()], scopedProjectKeys),
@@ -541,7 +573,7 @@ function useSidebarThreads(input: {
     : routeThreadOnly(snoozedThreads, shelfRouteThreadKey);
   const visibleWorkingThreads = workingShelfExpanded
     ? workingThreads
-    : routeThreadOnly(workingThreads, routeRowThreadKey);
+    : routeThreadOnly(workingThreads, routeTreeKey);
   const projectFolders =
     folderGroups === null
       ? null
@@ -554,15 +586,13 @@ function useSidebarThreads(input: {
             group: folder.group,
             collapsed,
             // A closed folder still shows the open thread, and hints at the rest.
-            threads: collapsed
-              ? routeThreadOnly(folder.threads, routeRowThreadKey)
-              : folder.threads,
+            threads: collapsed ? routeThreadOnly(folder.threads, routeTreeKey) : folder.threads,
             hiddenThreads: collapsed
-              ? folder.threads.filter((thread) => threadShellKey(thread) !== routeRowThreadKey)
+              ? folder.threads.filter((thread) => threadShellKey(thread) !== routeTreeKey)
               : EMPTY_THREADS,
           };
         });
-  const orderedThreads = [
+  const orderedThreads = withTreeChildren([
     ...pinnedThreads,
     ...(projectFolders === null
       ? activeThreads
@@ -570,28 +600,46 @@ function useSidebarThreads(input: {
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
-  ];
+  ]);
+  // Tree members keep the section they hold on their own, which their row actions follow.
   const sectionByThreadKey = new Map<string, SidebarSection>();
   for (const [list, section] of [
-    [pinnedThreads, "pinned"],
-    [activeThreads, "active"],
-    [workingThreads, "working"],
-    [snoozedThreads, "snoozed"],
-    [settledThreads, "settled"],
+    [partition.pinnedThreads, "pinned"],
+    [partition.activeThreads, "active"],
+    [partition.workingThreads, "working"],
+    [partition.snoozedThreads, "snoozed"],
+    [partition.settledThreads, "settled"],
   ] as const) {
     for (const thread of list) sectionByThreadKey.set(threadShellKey(thread), section);
   }
   return {
     ...partition,
+    pinnedThreads,
+    activeThreads,
+    workingThreads,
+    snoozedThreads,
+    settledThreads,
+    // Dragging a row into or out of a tree is not supported.
+    draggableThreadKeys: new Set(
+      [...partition.draggableThreadKeys].filter((key) => !treeLayout.roleByKey.has(key)),
+    ),
     threads,
     workingShelfEnabled,
     searchableThreads: [
-      ...pinnedThreads,
-      ...activeThreads,
-      ...workingThreads,
-      ...snoozedThreads,
-      ...settledThreads,
+      ...partition.pinnedThreads,
+      ...partition.activeThreads,
+      ...partition.workingThreads,
+      ...partition.snoozedThreads,
+      ...partition.settledThreads,
     ],
+    treeRoleByKey: treeLayout.roleByKey,
+    withTreeChildren,
+    toggleTreeFold: (key: string) =>
+      setFoldedTreeKeys((current) => {
+        const next = new Set(current);
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
     settledVisibleCount,
     settledCount,
     olderSettledShelf,
@@ -1368,6 +1416,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledThreadKeys,
     snoozedThreadKeys,
     sectionByThreadKey,
+    treeRoleByKey,
+    withTreeChildren,
+    toggleTreeFold,
     pinnedKeys,
     activeKeys,
     pinnedKeysById,
@@ -1998,7 +2049,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       list: readonly EnvironmentThreadShell[],
       section: SidebarSection,
     ): SidebarListItem[] =>
-      list.map((thread) => {
+      withTreeChildren(list).map((thread) => {
         const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
         return { kind: "thread", key, section };
       });
@@ -3510,8 +3561,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
-                      const isCard =
+                      const treeRole = treeRoleByKey.get(threadKey) ?? null;
+                      // A child keeps its own section's actions inside its tree's section.
+                      const ownSection = treeRole?.kind === "child" ? treeRole.section : section;
+                      const inCardSection =
                         section === "active" || section === "pinned" || section === "working";
+                      const isCard = treeRole?.kind === "child" ? treeRole.open : inCardSection;
                       const rowVariant = folderRow
                         ? folderRowsMultiline
                           ? "folder-multiline"
@@ -3538,12 +3593,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               : undefined)
                           }
                           variantAction={
-                            section === "snoozed"
+                            ownSection === "snoozed"
                               ? "unsnooze"
-                              : section === "settled"
+                              : ownSection === "settled"
                                 ? "unsettle"
                                 : "settle"
                           }
+                          treeRole={treeRole}
+                          treeTrunk={!folderRow && inCardSection ? "card" : "line"}
+                          onToggleTreeFold={toggleTreeFold}
                           settlementSupported={serverConfigs.has(thread.environmentId)}
                           snoozeSupported={serverConfigs.has(thread.environmentId)}
                           pinningSupported={serverConfigs.has(thread.environmentId)}
@@ -3558,7 +3616,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
                           snoozeWakeLabelText={
-                            section === "snoozed" && thread.snoozedUntil != null
+                            ownSection === "snoozed" && thread.snoozedUntil != null
                               ? snoozeWakeLabel(
                                   thread.snoozedUntil,
                                   { now: new Date().toISOString() },
@@ -3644,7 +3702,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               onContextMenu={handleProjectFolderContextMenu}
                             />,
                           );
-                          for (const thread of folder.threads) {
+                          for (const thread of withTreeChildren(folder.threads)) {
                             items.push(
                               renderThreadRow(
                                 thread,

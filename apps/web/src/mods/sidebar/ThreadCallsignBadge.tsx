@@ -2,18 +2,24 @@ import type { ThreadId } from "@t3tools/contracts";
 
 import { identicon, threadCallsign } from "./callsign";
 
-const SIZE_PX = 24;
+import { cn } from "~/lib/utils";
 
-/** The thread's fixed mark: its identicon, with the callsign under it. */
-export function ThreadCallsignBadge(props: { threadId: ThreadId }) {
+const SIZE_PX = 24;
+const COMPACT_SIZE_PX = 18;
+
+/** The thread's fixed mark: its identicon, with the callsign under it. Compact marks a tree child. */
+export function ThreadCallsignBadge(props: { threadId: ThreadId; compact: boolean }) {
   const callsign = threadCallsign(props.threadId);
   const { pixels, primary, secondary, text } = identicon(callsign);
   const fill = [undefined, primary, secondary] as const;
+  const sizePx = props.compact ? COMPACT_SIZE_PX : SIZE_PX;
   return (
-    <span className="flex w-11 shrink-0 flex-col items-center gap-0.5">
+    <span
+      className={cn("flex shrink-0 flex-col items-center gap-0.5", props.compact ? "w-9" : "w-11")}
+    >
       <svg
-        width={SIZE_PX}
-        height={SIZE_PX}
+        width={sizePx}
+        height={sizePx}
         viewBox="-0.5 -0.5 6 6"
         shapeRendering="crispEdges"
         style={{ filter: `drop-shadow(0 0 3px ${primary})` }}
