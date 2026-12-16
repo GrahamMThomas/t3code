@@ -14,7 +14,7 @@ const isDocumentViewed = () => {
   return activity.visible && activity.focused;
 };
 
-const documentViewedAtom = Atom.make((get) => {
+export const documentViewedAtom = Atom.make((get) => {
   get.addFinalizer(subscribeDocumentActivity(() => get.setSelf(isDocumentViewed())));
   return isDocumentViewed();
 }).pipe(Atom.withLabel("document-viewed"));

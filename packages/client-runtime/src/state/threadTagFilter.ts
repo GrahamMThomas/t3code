@@ -1,6 +1,7 @@
 import {
   type EnvironmentId,
   isListedThreadLineage,
+  isWakeReasonTag,
   type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
   type ThreadId,
@@ -59,7 +60,7 @@ function hasHiddenTag(
   tags: ReadonlyArray<string> | undefined,
   hiddenTags: ReadonlyArray<string> | null,
 ): boolean {
-  return hiddenTags?.some((tag) => tags?.includes(tag) === true) === true;
+  return hiddenTags?.some((tag) => !isWakeReasonTag(tag) && tags?.includes(tag) === true) === true;
 }
 
 /**

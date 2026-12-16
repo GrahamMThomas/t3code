@@ -139,6 +139,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { modSidebar } from "~/mods/sidebar/config";
 import { ThreadCallsignBadge } from "~/mods/sidebar/ThreadCallsignBadge";
+import { ThreadWakeReasonLabel, useWakeReasonLabel } from "~/mods/sidebar/ThreadWakeReasonLabel";
+import { topWakeReason } from "~/mods/sidebar/wakeReason";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
@@ -815,10 +817,16 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
     wokeAtDate !== null &&
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
+  // A question the user must answer outranks why harbord woke the thread.
+  const wakeReason =
+    status === "approval" || status === "input" || status === "request"
+      ? null
+      : topWakeReason(thread.source.tags);
+  const wakeReasonLabel = useWakeReasonLabel();
   const shouldRecede = shouldRecedeSidebarThread({
     status,
     isUnread,
-    isWoke,
+    isWoke: isWoke || wakeReason !== null,
     isActive: props.isActive,
     isSelected,
   });
@@ -1108,7 +1116,11 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt("Pending") : (topStatus?.label ?? null),
+    statusLabel: pendingSync
+      ? gt("Pending")
+      : wakeReason !== null
+        ? wakeReasonLabel(wakeReason)
+        : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1445,6 +1457,12 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                       <AlarmClockIcon aria-hidden className="size-3" />
                       {props.snoozeWakeLabelText}
                     </span>
+                  ) : wakeReason !== null ? (
+                    <ThreadWakeReasonLabel
+                      reason={wakeReason}
+                      className="text-xs"
+                      iconClassName="size-3"
+                    />
                   ) : (inFolder ? isWokeStatus : isWoke) ? (
                     <SharedTooltipTrigger
                       render={
@@ -1644,6 +1662,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                 >
                   {pendingSync ? (
                     <PendingSyncLabel />
+                  ) : wakeReason !== null ? (
+                    <ThreadWakeReasonLabel reason={wakeReason} iconClassName="size-4" />
                   ) : topStatus ? (
                     isWokeStatus ? (
                       <SharedTooltipTrigger

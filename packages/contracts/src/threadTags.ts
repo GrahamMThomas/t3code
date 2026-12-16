@@ -16,3 +16,8 @@ export type ThreadTag = typeof ThreadTag.Type;
 export const StoredThreadTags = Schema.Array(Schema.String).pipe(
   Schema.catchDecoding(() => Effect.succeedSome([])),
 );
+
+/** harbord records why it woke a thread as `wake:<kind>` tags: a passing status, never a hide key. */
+export function isWakeReasonTag(tag: string): boolean {
+  return tag.startsWith("wake:");
+}

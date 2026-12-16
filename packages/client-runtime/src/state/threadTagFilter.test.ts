@@ -95,6 +95,13 @@ describe("hiddenThreadKeys", () => {
     expect(hiddenIds(null, ["client", "private"])).toEqual([key(linked, "linked-client")]);
   });
 
+  it("never hides a thread for a wake reason tag", () => {
+    const woken = [thread("woken", ["wake:ci"])];
+    expect([
+      ...hiddenThreadKeys([{ environmentId: local, threads: woken, hiddenTags: ["wake:ci"] }]),
+    ]).toEqual([]);
+  });
+
   it("judges loaded PR rows by visibility and leaves out unloaded rows while hiding", () => {
     const hidden = hiddenThreadKeys([
       { environmentId: local, threads: localThreads, hiddenTags: ["private"] },
