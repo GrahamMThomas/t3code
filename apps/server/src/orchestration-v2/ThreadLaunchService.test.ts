@@ -570,6 +570,34 @@ it.effect("leaves delegated tasks and workflow agent steps out of the top-level 
   }).pipe(Effect.provide(harness.layer));
 });
 
+it.effect("lists a handed-off thread with the thread that launched it as its parent", () => {
+  const harness = makeHarness();
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const planner = yield* launches.launch(
+      launchInput({ command: "command:planner", thread: "thread:planner" }),
+    );
+    const child = yield* launches.launch({
+      ...launchInput({ command: "command:handed-off", thread: "thread:handed-off" }),
+      handoffParentThreadId: planner.threadId,
+    });
+    const listed = yield* threads.listProjectThreads({ projectId, includeSubagents: false });
+    const lineageOf = (threadId: ThreadId) =>
+      listed.find((thread) => thread.id === threadId)?.lineage;
+    assert.deepEqual(lineageOf(child.threadId), {
+      parentThreadId: planner.threadId,
+      relationshipToParent: "handoff",
+      rootThreadId: child.threadId,
+    });
+    assert.deepEqual(lineageOf(planner.threadId), {
+      parentThreadId: null,
+      relationshipToParent: null,
+      rootThreadId: planner.threadId,
+    });
+  }).pipe(Effect.provide(harness.layer));
+});
+
 it.effect("runs a thread-bound automation on the provider the thread uses now", () => {
   const harness = makeHarness({ adapters: [adapter, claudeAdapter] });
   const layerScheduledTasks = ScheduledTasks.layer.pipe(

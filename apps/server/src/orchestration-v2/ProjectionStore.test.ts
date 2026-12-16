@@ -3807,6 +3807,51 @@ it.effect("lists only active subagent IDs without loading shell data", () =>
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("the shell index keeps a handoff child's parent", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const now = yield* DateTime.now;
+    const parentThreadId = ThreadId.make("thread:planner");
+    const childThreadId = ThreadId.make("thread:handed-off");
+    yield* store.apply({
+      id: EventId.make(`event:${childThreadId}:created`),
+      type: "thread.created",
+      threadId: childThreadId,
+      occurredAt: now,
+      payload: {
+        createdBy: "agent",
+        creationSource: "mcp",
+        id: childThreadId,
+        projectId: ProjectId.make("project:handoff"),
+        title: "Handed off",
+        providerInstanceId,
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        activeProviderThreadId: null,
+        lineage: { parentThreadId, relationshipToParent: "handoff", rootThreadId: childThreadId },
+        forkedFrom: null,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        settledOverride: null,
+        settledAt: null,
+        lastVisitedAt: null,
+        deletedAt: null,
+      },
+    });
+
+    const index = yield* store.listActiveShellIndex();
+    assert.deepInclude(index.find((row) => row.id === childThreadId)?.lineage, {
+      parentThreadId,
+      relationshipToParent: "handoff",
+      rootThreadId: childThreadId,
+    });
+  }).pipe(Effect.provide(layerTest)),
+);
+
 // regression: #25621 SQLite rejects statements binding more than 32,766 variables
 it.effect("lists every thread in the shell snapshot past SQLite's bound variable limit", () =>
   Effect.gen(function* () {

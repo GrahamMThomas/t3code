@@ -187,9 +187,13 @@ export const OrchestrationV2ProviderRef = Schema.Struct({
 });
 export type OrchestrationV2ProviderRef = typeof OrchestrationV2ProviderRef.Type;
 
+/** A handoff is a separate top-level thread another thread launched; it stays listed. */
+export const OrchestrationV2ThreadRelationship = Schema.Literals(["fork", "subagent", "handoff"]);
+export type OrchestrationV2ThreadRelationship = typeof OrchestrationV2ThreadRelationship.Type;
+
 export const OrchestrationV2AppThreadLineage = Schema.Struct({
   parentThreadId: Schema.NullOr(ThreadId),
-  relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
+  relationshipToParent: Schema.NullOr(OrchestrationV2ThreadRelationship),
   rootThreadId: ThreadId,
   sideChat: Schema.optional(Schema.Boolean),
   /** An agent step of a workflow run, which the thread's `workflowRun` names. */
@@ -3357,6 +3361,8 @@ export const OrchestrationV2Command = Schema.Union([
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
+    /** The thread that handed this one off; stored as a listed `handoff` lineage parent. */
+    handoffParentThreadId: Schema.optional(ThreadId),
     importedNativeThread: Schema.optional(
       Schema.Struct({
         ref: Schema.Struct({

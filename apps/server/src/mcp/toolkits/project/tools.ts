@@ -163,6 +163,12 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
         description: "As in `t3_thread_send`. Needs `message`.",
       }),
     ),
+    parentThreadId: Schema.optional(
+      ThreadId.annotate({
+        description:
+          "A thread here that handed this work off; the new thread stays listed under it. Launch-time only.",
+      }),
+    ),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),

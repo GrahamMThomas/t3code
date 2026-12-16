@@ -1,5 +1,9 @@
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
-import { applyOrchestrationV2ThreadVisit, pendingGuestMessageCount } from "@t3tools/contracts";
+import {
+  applyOrchestrationV2ThreadVisit,
+  OrchestrationV2ThreadRelationship,
+  pendingGuestMessageCount,
+} from "@t3tools/contracts";
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
 import { projectTurnItemForWire } from "./WireProjection.ts";
 import * as Stream from "effect/Stream";
@@ -1351,6 +1355,7 @@ const encodeTimelineSources = Schema.encodeEffect(
     Schema.Array(Schema.Struct({ threadId: Schema.String, id: Schema.NullOr(Schema.String) })),
   ),
 );
+const isThreadRelationship = Schema.is(OrchestrationV2ThreadRelationship);
 const shellIndexLineage = (row: {
   readonly relationship_to_parent: string | null;
   readonly parent_thread_id: string | null;
@@ -1358,10 +1363,9 @@ const shellIndexLineage = (row: {
   readonly side_chat: number | null;
 }): OrchestrationV2ThreadShell["lineage"] => ({
   parentThreadId: row.parent_thread_id === null ? null : ThreadId.make(row.parent_thread_id),
-  relationshipToParent:
-    row.relationship_to_parent === "fork" || row.relationship_to_parent === "subagent"
-      ? row.relationship_to_parent
-      : null,
+  relationshipToParent: isThreadRelationship(row.relationship_to_parent)
+    ? row.relationship_to_parent
+    : null,
   rootThreadId: ThreadId.make(row.root_thread_id),
   ...(row.side_chat === null ? {} : { sideChat: row.side_chat === 1 }),
 });

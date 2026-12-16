@@ -270,6 +270,16 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             message:
               "scratch:true picks its own project and folder; omit projectId and workspaceStrategy.",
           });
+        if (input.parentThreadId !== undefined) {
+          const parent = yield* context.threads
+            .getThreadShell(input.parentThreadId)
+            .pipe(Effect.mapError(unavailable));
+          if (parent === null || parent.deletedAt !== null)
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "parentThreadId names no thread here. No thread was created.",
+            });
+        }
         const projectId =
           input.scratch === true
             ? (yield* ManagedProjectFolders.ManagedProjectFolders.pipe(
@@ -500,6 +510,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           ...(linkOrigin === undefined || input.workflowRun === undefined
             ? {}
             : { workflowRun: input.workflowRun }),
+          ...(input.parentThreadId === undefined
+            ? {}
+            : { handoffParentThreadId: input.parentThreadId }),
         }).pipe(
           Effect.mapError((error) => {
             if (error._tag === "AttachmentClaimError") {

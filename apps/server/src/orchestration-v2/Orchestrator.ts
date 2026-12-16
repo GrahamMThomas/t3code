@@ -4152,8 +4152,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : { delegatedFrom: command.delegatedFrom }),
       ...(command.workflowRun === undefined ? {} : { workflowRun: command.workflowRun }),
       lineage: {
-        parentThreadId: null,
-        relationshipToParent: null,
+        // A handoff keeps its own root so it never joins the parent's fork family.
+        parentThreadId: command.handoffParentThreadId ?? null,
+        relationshipToParent: command.handoffParentThreadId === undefined ? null : "handoff",
         rootThreadId: command.threadId,
         ...(command.workflowRun === undefined ? {} : { workflowStep: true }),
       },
