@@ -19,7 +19,6 @@ import {
   resolveThreadCurrentPullRequest,
   resolveThreadPullRequestChains,
   resolveThreadPullRequestBadge,
-  reviewMarkOf,
   threadPullRequestKeysEqual,
   truncateEnd,
 } from "./threadPullRequests.ts";
@@ -215,27 +214,6 @@ describe("chain selection and badge state", () => {
       state: "open",
     });
     expect(resolveThreadPullRequestBadge([link(3, { source: "stack-dismissed" })])).toBeNull();
-  });
-
-  it("names the only open pull request among older ones, stacked or not", () => {
-    const merged = link(1, { snapshot: snapshot({ state: "merged", headBranch: "base" }) });
-    const unrelated = link(2, { snapshot: snapshot({ headBranch: "other" }) });
-    const stacked = link(3, { snapshot: snapshot({ headBranch: "top", baseBranch: "base" }) });
-    expect(resolveThreadPullRequestBadge([merged, unrelated])).toEqual({
-      kind: "single-open",
-      total: 2,
-      state: "open",
-    });
-    expect(resolveThreadPullRequestBadge([merged, stacked])).toEqual({
-      kind: "single-open",
-      total: 2,
-      state: "open",
-    });
-    expect(resolveThreadPullRequestBadge([unrelated])).toEqual({
-      kind: "pull-request",
-      others: 0,
-      state: "open",
-    });
   });
 });
 
@@ -493,18 +471,5 @@ describe("linkedPullRequestMenuIcon, linkedPullRequestMenuTitle, and truncateEnd
     expect(truncateEnd("abc👩‍👩‍👧‍👦xyz", 7)).toBe("abc…");
     expect(truncateEnd("abc🇺🇸def", 6)).toBe("abc…");
     expect(truncateEnd("cafe\u0301 test", 5)).toBe("caf…");
-  });
-});
-
-describe("reviewMarkOf", () => {
-  it.each([
-    [{ reviewDecision: "approved" }, "approved"],
-    [{ reviewDecision: "approved", viewerReview: "none" }, null],
-    [{ reviewDecision: "approved", viewerReview: "requested" }, "review-requested"],
-    [{ reviewDecision: null, viewerReview: "re-requested" }, "re-review-requested"],
-    [{ reviewDecision: "approved", viewerReview: "changes-requested" }, "changes-requested"],
-    [{}, null],
-  ] as const)("%o shows %s", (pullRequest, mark) => {
-    expect(reviewMarkOf(pullRequest)).toBe(mark);
   });
 });

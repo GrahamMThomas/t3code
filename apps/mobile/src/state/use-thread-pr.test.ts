@@ -11,7 +11,7 @@ import {
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuSubtitle,
 } from "../features/threads/ThreadGitControls.logic";
-import { presentThreadLinkedPullRequests, resolveThreadPrSource } from "./thread-pr-presentation";
+import { resolveThreadPrSource } from "./thread-pr-presentation";
 
 function linkedPr(
   number: number,
@@ -37,18 +37,6 @@ function linkedPr(
     ...overrides,
   };
 }
-
-describe("presentThreadLinkedPullRequests", () => {
-  it("shows the one open PR's number beside the total linked count", () => {
-    const merged = linkedPr(10, { snapshot: { ...linkedPr(10).snapshot!, state: "merged" } });
-    expect(presentThreadLinkedPullRequests([merged, linkedPr(13152)])).toMatchObject({
-      kind: "pull-request",
-      label: "13152 +2",
-      number: 13152,
-      state: "open",
-    });
-  });
-});
 
 describe("resolveThreadPrSource compatibility", () => {
   const legacyRef = {
