@@ -58,7 +58,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import { ExternalLinkIcon, FolderTree, Globe2, WrapTextIcon } from "lucide-react";
+import { FolderTree, Globe2, WrapTextIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import {
   lazy,
@@ -81,11 +81,6 @@ import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
 import { MediaActions, type MediaActionSource } from "~/components/media/MediaActions";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { useClientSettings } from "~/hooks/useSettings";
-import {
-  allowsIntegratedBrowserForFiles,
-  opensInDefaultApp,
-} from "~/mods/defaultAppLinks/defaultAppLinks";
-import { useOpenInDefaultApp } from "~/mods/defaultAppLinks/useOpenInDefaultApp";
 import { useTheme } from "~/hooks/useTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
@@ -144,6 +139,7 @@ import {
   FileSurfaceFailure,
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
+import { OpenWithDefaultAppAction, useFileDefaultApp } from "./mods/fileDefaultApp";
 import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
 import {
   type FileLineSelectionRange,
@@ -1534,8 +1530,7 @@ function FilePreviewPanelContent({
   const defaultWordWrap = useClientSettings((settings) => settings.wordWrap);
   const [wordWrapOverride, setWordWrapOverride] = useState<boolean | null>(null);
   const wordWrap = wordWrapOverride ?? defaultWordWrap;
-  const linkTarget = useClientSettings((settings) => settings.browserLinkTarget);
-  const openInDefaultApp = useOpenInDefaultApp(environmentId, availableEditors);
+  const defaultApp = useFileDefaultApp(environmentId, availableEditors);
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
@@ -1772,13 +1767,9 @@ function FilePreviewPanelContent({
       : tableDelimiter
         ? setRenderTablePreferred
         : setRenderBrowserFilePreferred;
-  const canOpenInDefaultApp =
-    openInDefaultApp !== undefined &&
-    previewPath !== null &&
-    attachment === undefined &&
-    opensInDefaultApp(previewPath);
+  const canOpenInDefaultApp = defaultApp.canOpen(attachment === undefined ? previewPath : null);
   const canOpenInBrowser =
-    allowsIntegratedBrowserForFiles({ linkTarget, canOpenInDefaultApp }) &&
+    defaultApp.allowsIntegratedBrowser(canOpenInDefaultApp) &&
     canOperatePreview &&
     previewPath !== null &&
     attachment === undefined &&
@@ -1891,24 +1882,6 @@ function FilePreviewPanelContent({
     })();
   };
 
-  const handleOpenInDefaultApp = () => {
-    if (!openInDefaultApp || !absolutePath) return;
-    void (async () => {
-      const result = await openInDefaultApp(absolutePath);
-      if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
-        return;
-      }
-      const error = squashAtomCommandFailure(result);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Unable to open file`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
-        }),
-      );
-    })();
-  };
-
   if (attachment === undefined && !canReadFiles) {
     if (fileAccess.isPending) {
       return (
@@ -1999,9 +1972,7 @@ function FilePreviewPanelContent({
             </FileSurfaceAction>
           ) : null}
           {canOpenInDefaultApp ? (
-            <FileSurfaceAction label={gt`Open with default app`} onPress={handleOpenInDefaultApp}>
-              <ExternalLinkIcon className="size-3.5" />
-            </FileSurfaceAction>
+            <OpenWithDefaultAppAction onPress={() => defaultApp.open(absolutePath)} />
           ) : null}
           {copyableContents !== null && previewPath !== null ? (
             <FileSurfaceAction

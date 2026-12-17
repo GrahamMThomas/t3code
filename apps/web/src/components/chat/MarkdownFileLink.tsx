@@ -16,6 +16,7 @@ import { FolderIcon } from "lucide-react";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { readLocalApi } from "../../localApi";
 import { opensInDefaultApp } from "../../mods/defaultAppLinks/defaultAppLinks";
+import { useOpenFileInDefaultAppHandler } from "./mods/useOpenFileInDefaultAppHandler";
 import { cn } from "../../lib/utils";
 import { shouldOpenMarkdownFileLinkInEditor } from "../../markdown-links";
 import type { markdownFileCopyPaths } from "../../markdownFileHostPath";
@@ -101,44 +102,44 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const gt = useGT();
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
-  const runFileAction = (
-    action: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined,
-    operation: string,
-    failureTitle: string,
-  ) => {
-    if (!action) {
+  const handleOpenInEditor = () => {
+    if (!onOpen) {
       return;
     }
-    const reportFailure = (cause: unknown, error: unknown) => {
-      reportMarkdownActionFailure({ operation, target: targetPath }, cause);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: failureTitle,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
-        }),
-      );
-    };
     void (async () => {
       try {
-        const result = await action();
+        const result = await onOpen();
         if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
           return;
         }
-        reportFailure(result.cause, squashAtomCommandFailure(result));
+        reportMarkdownActionFailure(
+          { operation: "open-file-in-editor", target: targetPath },
+          result.cause,
+        );
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Unable to open file`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
+          }),
+        );
       } catch (cause) {
-        reportFailure(cause, cause);
+        reportMarkdownActionFailure(
+          { operation: "open-file-in-editor", target: targetPath },
+          cause,
+        );
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Unable to open file`,
+            description: cause instanceof Error ? cause.message : gt`An error occurred.`,
+          }),
+        );
       }
     })();
   };
-  const handleOpenInEditor = () =>
-    runFileAction(onOpen, "open-file-in-editor", gt`Unable to open file`);
-  const handleOpenInBrowser = () =>
-    runFileAction(onOpenInBrowser, "open-file-in-browser", gt`Unable to open file in browser`);
-  const handleOpenInDefaultApp = () =>
-    runFileAction(onOpenInDefaultApp, "open-file-in-default-app", gt`Unable to open file`);
-  const handleRevealInFileManager = () =>
-    runFileAction(onReveal, "reveal-file-in-file-manager", gt`Unable to reveal file`);
+  const handleOpenInDefaultApp = useOpenFileInDefaultAppHandler(onOpenInDefaultApp, targetPath);
 
   const handleOpenInFilePreview = () => {
     if (threadRef && panelPath) {
@@ -150,6 +151,82 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       return;
     }
     handleOpenInEditor();
+  };
+
+  const handleOpenInBrowser = () => {
+    if (!onOpenInBrowser) {
+      return;
+    }
+    void (async () => {
+      try {
+        const result = await onOpenInBrowser();
+        if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
+          return;
+        }
+        reportMarkdownActionFailure(
+          { operation: "open-file-in-browser", target: targetPath },
+          result.cause,
+        );
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Unable to open file in browser`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
+          }),
+        );
+      } catch (cause) {
+        reportMarkdownActionFailure(
+          { operation: "open-file-in-browser", target: targetPath },
+          cause,
+        );
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Unable to open file in browser`,
+            description: cause instanceof Error ? cause.message : gt`An error occurred.`,
+          }),
+        );
+      }
+    })();
+  };
+
+  const handleRevealInFileManager = () => {
+    if (!onReveal) {
+      return;
+    }
+    void (async () => {
+      try {
+        const result = await onReveal();
+        if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
+          return;
+        }
+        reportMarkdownActionFailure(
+          { operation: "reveal-file-in-file-manager", target: targetPath },
+          result.cause,
+        );
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Unable to reveal file`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
+          }),
+        );
+      } catch (cause) {
+        reportMarkdownActionFailure(
+          { operation: "reveal-file-in-file-manager", target: targetPath },
+          cause,
+        );
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Unable to reveal file`,
+            description: cause instanceof Error ? cause.message : gt`An error occurred.`,
+          }),
+        );
+      }
+    })();
   };
 
   const handleCopy = (resolveValue: () => Promise<string>, title: string) => {

@@ -17,7 +17,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
-import { FolderGit2Icon, GitBranchIcon } from "lucide-react";
+import { GitBranchIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -47,15 +47,15 @@ import { threadEnvironment, useBranchPullRequestLinkedElsewhere } from "../state
 import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import { cn } from "../lib/utils";
-import {
-  THREAD_DETAILS_PANEL_ICON_CLASS,
-  THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
-} from "./chat/threadDetailsPanelStyles";
+import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
 import { ThreadDetailsThreadPrRows } from "./chat/ThreadDetailsPrRows";
 import { ThreadDetailsThreadIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-link-input";
-import { resolveLiveCheckout } from "@t3tools/shared/workingCheckout";
-import { workingCheckoutLabel } from "@t3tools/shared/workingCheckoutCopy";
+import {
+  AgentCheckoutPanelRow,
+  AgentCheckoutTriggerLabel,
+  useAgentCheckout,
+} from "./mods/agentCheckout";
 import { getSourceControlPresentation } from "../sourceControlPresentation";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -195,18 +195,15 @@ export function BranchToolbarBranchSelector({
       ? serverThread.worktreePath
       : (draftThread?.worktreePath ?? null);
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
-  const agentCheckout = forceNewWorktree
-    ? null
-    : resolveLiveCheckout({ thread: serverThread, project: activeProject });
-  const agentCheckoutLocation = agentCheckout?.location ?? null;
-  const branchCwd =
-    agentCheckoutLocation === null
-      ? (activeWorktreePath ?? activeProjectCwd)
-      : (agentCheckout?.cwd ?? null);
+  const agentCheckout = useAgentCheckout({
+    disabled: forceNewWorktree,
+    thread: serverThread,
+    project: activeProject,
+  });
+  const branchCwd = agentCheckout.cwd ?? activeWorktreePath ?? activeProjectCwd;
   const hasServerThread = serverThread !== null;
-  // Switching here would move the agent's checkout and rewrite the thread's own branch.
   const canUpdateThreadBranch =
-    (!hasServerThread || canOperateThread) && agentCheckout?.followsAgent !== true;
+    (!hasServerThread || canOperateThread) && !agentCheckout.locksBranch;
   const canChangeThreadBranch = canWriteSourceControl && canUpdateThreadBranch;
   const effectiveEnvMode =
     effectiveEnvModeOverride ??
@@ -811,10 +808,8 @@ export function BranchToolbarBranchSelector({
   const branchPrBranch = resolveBranchToolbarPrBranch({
     activeThreadBranch,
     resolvedActiveBranch,
-    showsWorkingCheckout: agentCheckoutLocation !== null,
+    showsWorkingCheckout: agentCheckout.label !== null,
   });
-  const checkoutLabel =
-    agentCheckoutLocation === null ? null : workingCheckoutLabel(agentCheckoutLocation, messages);
   const detectedBranchPr = resolveDisplayedThreadPr({
     threadBranch: branchPrBranch,
     gitStatus: branchStatusQuery.data,
@@ -951,11 +946,10 @@ export function BranchToolbarBranchSelector({
       statusText={branchStatusText}
       isLoadingRefs={branchRefState.isLoadingFirstPage}
       notice={
-        agentCheckout?.followsAgent === true
-          ? gt`This is where the agent is working, so its branch can't be switched from here.`
-          : refs.some((refName) => isWorktreeChangeBlockedForRef(refName))
-            ? messages(WORKTREE_CHANGE_BLOCKED_MESSAGE)
-            : null
+        agentCheckout.notice ??
+        (refs.some((refName) => isWorktreeChangeBlockedForRef(refName))
+          ? messages(WORKTREE_CHANGE_BLOCKED_MESSAGE)
+          : null)
       }
       renderItem={renderPickerItem}
       getItemType={(item) =>
@@ -1000,18 +994,7 @@ export function BranchToolbarBranchSelector({
             }}
           />
         ) : null}
-        {checkoutLabel !== null && displayMode === "panel" ? (
-          <div
-            aria-hidden
-            className={cn(
-              THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
-              "flex items-center text-muted-foreground",
-            )}
-          >
-            <FolderGit2Icon className={cn("size-3 shrink-0", THREAD_DETAILS_PANEL_ICON_CLASS)} />
-            <span className="truncate">{checkoutLabel}</span>
-          </div>
-        ) : null}
+        {displayMode === "panel" ? <AgentCheckoutPanelRow label={agentCheckout.label} /> : null}
         {displayMode !== "panel" && linkedIssues.length > 0 ? (
           <ThreadLinkedIssueBadgeControl
             render={<ComposerControl size="xs" className="min-w-0 max-w-28 shrink" />}
@@ -1042,9 +1025,8 @@ export function BranchToolbarBranchSelector({
             disabled={isInitialBranchesLoadPending || isBranchActionPending}
             // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
             aria-label={
-              checkoutLabel === null
-                ? gt`Branch: ${{ branch: triggerLabel }}`
-                : gt`Branch: ${{ branch: triggerLabel }} in ${{ checkout: checkoutLabel }}`
+              agentCheckout.triggerAriaLabel(triggerLabel) ??
+              gt`Branch: ${{ branch: triggerLabel }}`
             }
           >
             <GitBranchIcon
@@ -1061,10 +1043,8 @@ export function BranchToolbarBranchSelector({
                 aria-hidden
               />
             </ComposerContextLabel>
-            {checkoutLabel === null || displayMode === "panel" ? null : (
-              <span aria-hidden className="shrink-0 text-muted-foreground">
-                {checkoutLabel}
-              </span>
+            {displayMode === "panel" ? null : (
+              <AgentCheckoutTriggerLabel label={agentCheckout.label} />
             )}
           </ComboboxTrigger>
         </span>

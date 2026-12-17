@@ -86,7 +86,6 @@ import {
   PlugIcon,
   SquarePenIcon,
   TextSearchIcon,
-  TicketIcon,
   UserPlusIcon,
   WorkflowIcon,
 } from "lucide-react";
@@ -288,8 +287,7 @@ import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
-import { openLinkTicketDialog } from "./tickets/LinkTicketDialog";
-import { threadTicketLabel } from "./tickets/ThreadTicketChips";
+import { useThreadTicketPaletteActions } from "./mods/useThreadTicketPaletteActions";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
@@ -576,9 +574,6 @@ function OpenCommandPaletteDialog(props: {
   const stopThreadSession = useAtomCommand(threadEnvironment.stopSession, {
     reportFailure: false,
   });
-  const unlinkThreadTicket = useAtomCommand(threadEnvironment.unlinkTicket, {
-    reportFailure: true,
-  });
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
@@ -587,6 +582,7 @@ function OpenCommandPaletteDialog(props: {
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
+  const threadTicketActions = useThreadTicketPaletteActions(activeThread);
   const paletteRouteTarget = useThreadRouteTarget();
   const projects = useProjects();
   const issuesPanelEnvironmentId =
@@ -1853,36 +1849,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (activeThread != null) {
-    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
-    actionItems.push({
-      kind: "action",
-      value: "action:link-ticket",
-      searchTerms: ["link", "ticket", "linear", "issue", "bd", "beads"],
-      title: gt`Link ticket to thread`,
-      icon: <TicketIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        openLinkTicketDialog(threadRef);
-      },
-    });
-    for (const link of activeThread.tickets) {
-      const { source: _source, linkedAt: _linkedAt, ...ticket } = link;
-      const label = threadTicketLabel(link);
-      actionItems.push({
-        kind: "action",
-        value: `action:unlink-ticket:${link.tracker}:${label}`,
-        searchTerms: ["unlink", "remove", "ticket", label],
-        title: gt`Unlink ${{ label }}`,
-        icon: <TicketIcon className={ITEM_ICON_CLASS} />,
-        run: async () => {
-          await unlinkThreadTicket({
-            environmentId: threadRef.environmentId,
-            input: { threadId: threadRef.threadId, ticket },
-          });
-        },
-      });
-    }
-  }
+  actionItems.push(...threadTicketActions);
 
   if (activeThread !== null && canShareActiveThreadWithGuest) {
     const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);

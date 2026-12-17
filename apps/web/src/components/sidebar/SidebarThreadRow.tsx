@@ -143,7 +143,6 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "../Sidebar.snooze";
-import { ThreadTicketChips } from "../tickets/ThreadTicketChips";
 import { useQuietThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
@@ -162,16 +161,15 @@ import {
 } from "./SidebarThreadHostPressure";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { modSidebar } from "~/mods/sidebar/config";
-import { ThreadCallsignBadge } from "~/mods/sidebar/ThreadCallsignBadge";
-import {
-  type SidebarTreeTrunk,
-  ThreadTreeConnector,
-  ThreadTreeOpenCount,
-  TREE_CHILD_INSET_CLASS,
-} from "~/mods/sidebar/ThreadTreeConnector";
+import { ThreadCallsignSlot } from "~/mods/sidebar/ThreadCallsignBadge";
+import { type SidebarTreeTrunk, TREE_CHILD_INSET_CLASS } from "~/mods/sidebar/ThreadTreeConnector";
 import type { SidebarTreeRole } from "~/mods/sidebar/threadTree";
-import { ThreadWakeReasonLabel, useWakeReasonLabel } from "~/mods/sidebar/ThreadWakeReasonLabel";
-import { topWakeReason } from "~/mods/sidebar/wakeReason";
+import {
+  threadRowModStatus,
+  threadRowModTimeStatus,
+  useThreadRowMods,
+  withThreadTickets,
+} from "~/mods/sidebar/useThreadRowMods";
 import {
   resolveSidebarRowLines,
   sidebarRowItemFlexClassName,
@@ -1146,36 +1144,24 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     props.wokeAt,
     gt,
   );
-  // A question the user must answer outranks why harbord woke the thread.
-  const wakeReason =
-    status === "approval" || status === "input" || status === "request"
-      ? null
-      : topWakeReason(thread.source.tags);
-  const wakeReasonLabel = useWakeReasonLabel();
+  const rowMods = useThreadRowMods({
+    status,
+    hasTopStatus: topStatus !== null,
+    tags: thread.source.tags,
+    treeRole: props.treeRole,
+    treeTrunk: props.treeTrunk,
+    threadKey,
+    onToggleTreeFold: props.onToggleTreeFold,
+  });
+  const { treeChild, treeConnector } = rowMods;
   const shouldRecede = shouldRecedeThreadListRow({
     status,
     isUnread,
-    isWoke: isWoke || wakeReason !== null,
+    isWoke: isWoke || rowMods.wakeReason !== null,
     isActive: props.isActive,
     isSelected,
   });
   const isWokeStatus = topStatus?.icon === "woke";
-  const { treeRole } = props;
-  const treeChild = treeRole?.kind === "child";
-  // A sleeping parent shows how many of its handed-off threads are still open.
-  const treeOpenCount =
-    treeRole?.kind === "parent" && treeRole.openCount > 0 && topStatus === null
-      ? treeRole.openCount
-      : null;
-  const treeConnector =
-    treeRole === null ? null : (
-      <ThreadTreeConnector
-        role={treeRole}
-        trunk={props.treeTrunk}
-        threadKey={threadKey}
-        onToggleFold={props.onToggleTreeFold}
-      />
-    );
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1406,11 +1392,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync
-      ? gt`Pending`
-      : wakeReason !== null
-        ? wakeReasonLabel(wakeReason)
-        : (topStatus?.label ?? null),
+    statusLabel: pendingSync ? gt`Pending` : (rowMods.wakeStatusLabel ?? topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1690,12 +1672,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </SharedTooltipTrigger>
     ) : null;
   // The status takes the time's place, wherever the layout puts the time.
+  const rowModStatus = threadRowModStatus(rowMods);
+  const rowModTimeStatus = threadRowModTimeStatus(rowMods, isWoke);
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
-  ) : wakeReason !== null ? (
-    <ThreadWakeReasonLabel reason={wakeReason} iconClassName="size-3.5" />
-  ) : treeOpenCount !== null ? (
-    <ThreadTreeOpenCount count={treeOpenCount} iconClassName="size-3.5" />
+  ) : rowModStatus !== null ? (
+    rowModStatus
   ) : topStatus ? (
     <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
   ) : null;
@@ -1754,14 +1736,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "pullRequest":
         return prBadge;
       case "issues":
-        return thread.tickets.length === 0 ? (
-          issueBadge
-        ) : (
-          <>
-            <ThreadTicketChips threadRef={threadRef} tickets={thread.tickets} />
-            {issueBadge}
-          </>
-        );
+        return withThreadTickets(issueBadge, threadRef, thread.tickets);
       case "agents":
         return (
           <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
@@ -2093,16 +2068,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                     </span>
-                  ) : wakeReason !== null ? (
-                    <ThreadWakeReasonLabel
-                      reason={wakeReason}
-                      className="text-xs"
-                      iconClassName="size-3"
-                    />
-                  ) : treeOpenCount !== null && !isWoke ? (
-                    <span className="text-xs">
-                      <ThreadTreeOpenCount count={treeOpenCount} iconClassName="size-3" />
-                    </span>
+                  ) : rowModTimeStatus !== null ? (
+                    rowModTimeStatus
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
@@ -2269,14 +2236,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
         >
-          <span
-            className={cn(
-              "absolute inset-y-0 flex items-center",
-              treeChild ? "start-10" : "start-1.5",
-            )}
-          >
-            <ThreadCallsignBadge threadId={thread.id} compact={treeChild} />
-          </span>
+          <ThreadCallsignSlot threadId={thread.id} treeChild={treeChild} />
           <div
             className={cn(
               "flex min-w-0 gap-1.5",

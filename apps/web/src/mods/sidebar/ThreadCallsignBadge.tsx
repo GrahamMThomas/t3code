@@ -43,3 +43,17 @@ export function ThreadCallsignBadge(props: { threadId: ThreadId; compact: boolea
     </span>
   );
 }
+
+/** The badge pinned to the card's leading edge, indented further for a tree child. */
+export function ThreadCallsignSlot(props: { threadId: ThreadId; treeChild: boolean }) {
+  return (
+    <span
+      className={cn(
+        "absolute inset-y-0 flex items-center",
+        props.treeChild ? "start-10" : "start-1.5",
+      )}
+    >
+      <ThreadCallsignBadge threadId={props.threadId} compact={props.treeChild} />
+    </span>
+  );
+}

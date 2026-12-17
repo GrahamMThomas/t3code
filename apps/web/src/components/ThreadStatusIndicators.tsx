@@ -18,7 +18,6 @@ import {
   resolveEnvironmentMachineKind,
   type EnvironmentId,
   type ProjectId,
-  type PullRequestState,
   type PullRequestSummary,
   type ScopedThreadRef,
   type ThreadLinkedPullRequest,
@@ -68,8 +67,14 @@ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useBranchPullRequestLinkedElsewhere } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
 import { useUiStateStore } from "../uiStateStore";
-import { repositoryCode } from "./repositoryCode";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { gatingReviewDecision, withReviewTooltipLead } from "./mods/pullRequestReviewMark";
+import { PullRequestReviewDecisionIcon } from "./pullRequest/mods/PullRequestReviewDecisionIcon";
+import { RepositoryCodeChip, spansRepositories } from "./mods/RepositoryCodeChip";
+import {
+  opensLinkedList,
+  SingleOpenPullRequestBadges,
+  withSingleOpenCount,
+} from "./mods/singleOpenPullRequestBadge";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   pullRequestMatchesSearchQuery,
@@ -88,11 +93,7 @@ import {
   PullRequestGlyph,
   type PullRequestGlyphIcon,
 } from "./pullRequest/pullRequestIcons";
-import {
-  PullRequestReviewDecisionIcon,
-  resolvePullRequestState,
-  reviewDecisionPresentation,
-} from "./pullRequest/pullRequestPresentation";
+import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
 import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "./issue/issuePresentation";
 import { useSidebarLinkedIssueState } from "../state/issues";
@@ -549,26 +550,9 @@ function resolveThreadPullRequestBadgePresentation(
     more: 0,
     reviewDecision: status?.reviewDecision ?? null,
   };
-  if (badge?.kind === "single-open") {
-    return {
-      ...single,
-      label: moreLinkedBadgeLabel(badge.state, tooltip, badge.total - 1, resolve),
-      text: `${number} +${badge.total}`,
-      more: badge.total - 1,
-    };
-  }
-  return single;
-}
-
-function opensLinkedList(badge: ThreadPullRequestBadge | null): boolean {
-  if (badge === null) return false;
-  switch (badge.kind) {
-    case "stack":
-    case "single-open":
-      return true;
-    case "pull-request":
-      return badge.others > 0;
-  }
+  if (badge?.kind !== "single-open") return single;
+  const label = moreLinkedBadgeLabel(badge.state, tooltip, badge.total - 1, resolve);
+  return withSingleOpenCount(single, badge, label);
 }
 
 export function ThreadPullRequestBadgeControl({
@@ -612,27 +596,15 @@ export function ThreadPullRequestBadgeControl({
     side,
   };
   if (badge?.kind === "single-open") {
-    const single = resolveThreadPullRequestBadgePresentation(
-      { badge: null, number, url, status },
-      m,
-    );
-    // The number opens the one open PR; the count beside it opens every linked PR.
     return (
-      <span className="inline-flex shrink-0 items-center gap-1">
-        {single === null ? null : (
-          <PullRequestBadge {...shared} presentation={single} opensList={false} />
+      <SingleOpenPullRequestBadges
+        badge={badge}
+        single={resolveThreadPullRequestBadgePresentation({ badge: null, number, url, status }, m)}
+        combined={presentation}
+        renderBadge={(badgePresentation, opensList) => (
+          <PullRequestBadge {...shared} presentation={badgePresentation} opensList={opensList} />
         )}
-        <PullRequestBadge
-          {...shared}
-          presentation={{
-            ...presentation,
-            Icon: null,
-            text: `+${badge.total}`,
-            reviewDecision: null,
-          }}
-          opensList
-        />
-      </span>
+      />
     );
   }
   return (
@@ -699,12 +671,7 @@ function PullRequestBadge({
       toneClassName={presentation.toneClassName}
       text={presentation.text}
       trailing={
-        presentation.reviewDecision === null ? null : (
-          <PullRequestReviewDecisionIcon
-            decision={presentation.reviewDecision}
-            className="size-3"
-          />
-        )
+        <PullRequestReviewDecisionIcon decision={presentation.reviewDecision} className="size-3" />
       }
       side={side}
     >
@@ -914,8 +881,7 @@ export function ThreadPullRequestsMiniList({
   const gt = useGT();
   const { shown, hiddenCount } = previewChains(openFirstPullRequestListLines(pullRequests));
   if (shown.length === 0) return null;
-  const spansRepositories =
-    new Set(shown.flatMap((lines) => lines.map((line) => line.link.repository))).size > 1;
+  const showsRepository = spansRepositories(shown);
   // A thread can link stacks from more than one host, so each stack names its own.
   const stackTerm = (lines: ReadonlyArray<PullRequestListLine>) =>
     changeRequestTermKind(
@@ -930,7 +896,7 @@ export function ThreadPullRequestsMiniList({
       environmentId={environmentId}
       projectId={projectId}
       line={line}
-      spansRepositories={spansRepositories}
+      spansRepositories={showsRepository}
       onOpenPullRequest={onOpenPullRequest}
     />
   );
@@ -1052,22 +1018,9 @@ function ThreadPullRequestMiniListItem({
         aria-hidden
         className={cn("size-3 shrink-0", presentation?.toneClassName ?? "stroke-muted-foreground")}
       />
-      {repository === undefined ? null : (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span className="shrink-0 rounded-sm bg-muted px-1 font-mono text-3xs text-muted-foreground" />
-            }
-          >
-            {repositoryCode(repository)}
-          </TooltipTrigger>
-          <TooltipPopup>{repository}</TooltipPopup>
-        </Tooltip>
-      )}
+      {repository === undefined ? null : <RepositoryCodeChip repository={repository} />}
       <span className="shrink-0 font-mono tabular-nums">#{number}</span>
-      {reviewDecision === null ? null : (
-        <PullRequestReviewDecisionIcon decision={reviewDecision} className="size-3" />
-      )}
+      <PullRequestReviewDecisionIcon decision={reviewDecision} className="size-3" />
       <span className="min-w-0 truncate text-foreground/75" dir={textDirection(title)}>
         {title}
       </span>
@@ -1095,18 +1048,6 @@ function ThreadPullRequestMiniListItem({
   );
 }
 
-/** Approvals only gate an open, non-draft PR, so only then is its review state shown. */
-function gatingReviewDecision(
-  pr: {
-    readonly state: PullRequestState;
-    readonly isDraft?: boolean | undefined;
-    readonly reviewDecision?: PullRequestReviewMark | null | undefined;
-  } | null,
-): PullRequestReviewMark | null {
-  if (pr === null || pr.state !== "open" || pr.isDraft === true) return null;
-  return pr.reviewDecision ?? null;
-}
-
 export function prStatusIndicator(
   pr: ThreadPr,
   provider: VcsStatusResult["sourceControlProvider"] | null | undefined,
@@ -1116,22 +1057,14 @@ export function prStatusIndicator(
   if (!pr) return null;
   const term = changeRequestTermKind(sourceControlClients.get(provider?.kind).changeRequest);
   const state = resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft === true }, resolve);
-  const labels = prStatusLabels(
+  const { label, tooltipLead: statusLead } = prStatusLabels(
     pr.state === "open" && pr.isDraft === true ? "draft" : pr.state,
     term,
     pr.number,
     resolve,
   );
   const gatingDecision = gatingReviewDecision({ ...pr, reviewDecision });
-  const tooltipLead =
-    gatingDecision === null
-      ? labels.tooltipLead
-      : resolve(
-          msg`${{ lead: labels.tooltipLead }} · ${{
-            review: resolve(reviewDecisionPresentation(gatingDecision).label),
-          }}`,
-        );
-  const { label } = labels;
+  const tooltipLead = withReviewTooltipLead(statusLead, gatingDecision, resolve);
   return {
     label,
     colorClass: state.toneClassName,
@@ -1668,9 +1601,7 @@ export function ThreadSearchPullRequestNumber({
           <span>{presentation.text}</span>
         </>
       )}
-      {presentation.reviewDecision === null ? null : (
-        <PullRequestReviewDecisionIcon decision={presentation.reviewDecision} className="size-3" />
-      )}
+      <PullRequestReviewDecisionIcon decision={presentation.reviewDecision} className="size-3" />
     </span>
   );
 }

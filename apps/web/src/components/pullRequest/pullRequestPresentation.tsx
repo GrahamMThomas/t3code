@@ -20,8 +20,6 @@ import {
   OctagonXIcon,
   UserCheckIcon,
   UserRoundIcon,
-  UserRoundPenIcon,
-  UserRoundPlusIcon,
   UserRoundXIcon,
 } from "lucide-react";
 import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
@@ -37,6 +35,7 @@ import { InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { PullRequestReviewOutcome } from "./pullRequestDetail.logic";
 import { pullRequestLabelColor } from "./pullRequestList.logic";
+import { isReviewRequestMark, reviewRequestPresentation } from "./mods/reviewMarkPresentation";
 import {
   PULL_REQUEST_STATE_PRESENTATION,
   PullRequestGlyph,
@@ -84,6 +83,7 @@ export function ApprovalNote() {
 }
 
 export function reviewDecisionPresentation(decision: PullRequestReviewMark) {
+  if (isReviewRequestMark(decision)) return reviewRequestPresentation(decision);
   switch (decision) {
     case "approved":
       return {
@@ -103,36 +103,7 @@ export function reviewDecisionPresentation(decision: PullRequestReviewMark) {
         label: msg("Awaiting review"),
         toneClassName: "text-muted-foreground/60",
       };
-    case "review-requested":
-      return {
-        Icon: UserRoundPenIcon,
-        label: msg("Your review requested"),
-        toneClassName: "text-amber-600/90 dark:text-amber-400/80",
-      };
-    case "re-review-requested":
-      return {
-        Icon: UserRoundPlusIcon,
-        label: msg("Your review requested again"),
-        toneClassName: "text-amber-600/90 dark:text-amber-400/80",
-      };
   }
-}
-
-/** The bare review icon, for places that already own a tooltip. */
-export function PullRequestReviewDecisionIcon({
-  decision,
-  className,
-}: {
-  decision: PullRequestReviewMark;
-  className?: string | undefined;
-}) {
-  const presentation = reviewDecisionPresentation(decision);
-  return (
-    <presentation.Icon
-      aria-hidden
-      className={cn("shrink-0", presentation.toneClassName, className)}
-    />
-  );
 }
 
 export function PullRequestReviewDecisionGlyph({
@@ -150,7 +121,10 @@ export function PullRequestReviewDecisionGlyph({
       disabled={labeled}
       label={m(presentation.label)}
     >
-      <PullRequestReviewDecisionIcon decision={decision} className="size-3.5" />
+      <presentation.Icon
+        aria-hidden
+        className={cn("size-3.5 shrink-0", presentation.toneClassName)}
+      />
       <span className={labeled ? undefined : "sr-only"}>{m(presentation.label)}</span>
     </SharedTooltipTrigger>
   );
