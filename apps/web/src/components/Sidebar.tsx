@@ -61,6 +61,7 @@ import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSear
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import { useHandoffTrees } from "~/mods/sidebar/useHandoffTrees";
 import { sidebarRowLayoutForMachines } from "~/mods/sidebar/machineLabel";
+import { SidebarWaves } from "~/mods/sidebar/SidebarWaves";
 import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
@@ -3974,6 +3975,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}
             </div>
           ) : null}
+          {showThreadList ? <SidebarWaves /> : null}
           {showThreadList ? (
             <DndContext
               sensors={dndSensors}

@@ -1,0 +1,102 @@
+[data-sidebar="sidebar"] {
+  --sidebar-waves-sky: #fff6f1;
+  --sidebar-waves-1: #ffc2b5;
+  --sidebar-waves-2: #ffb0aa;
+  --sidebar-waves-3: #f79aa6;
+  --sidebar-waves-4: #ee84a0;
+  --sidebar-waves-5: #e06a96;
+  --sidebar-waves-snoozed-foreground: #3a0d18;
+  --sidebar-waves-settled-foreground: #2a0612;
+  --color-sidebar: var(--sidebar-waves-sky);
+}
+
+.dark [data-sidebar="sidebar"] {
+  --sidebar-waves-sky: #00121f;
+  --sidebar-waves-1: #f8746a;
+  --sidebar-waves-2: #ef5d68;
+  --sidebar-waves-3: #e24b65;
+  --sidebar-waves-4: #d43464;
+  --sidebar-waves-5: #c41e63;
+  --sidebar-waves-snoozed-foreground: #2a0710;
+  --sidebar-waves-settled-foreground: #fff1f4;
+}
+
+.sidebar-waves-band {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+}
+
+.sidebar-waves-band[data-visible="false"] {
+  display: none;
+}
+
+[data-sidebar-waves][data-ready="true"] .sidebar-waves-band {
+  transition: transform 520ms cubic-bezier(0.22, 0.8, 0.25, 1);
+}
+
+.sidebar-waves-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  animation: sidebar-waves-drift 40s linear infinite;
+}
+
+.sidebar-waves-layer[data-layer="1"] {
+  animation-duration: 54s;
+  animation-direction: reverse;
+}
+
+.sidebar-waves-layer[data-layer="2"] {
+  animation-duration: 66s;
+}
+
+@keyframes sidebar-waves-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sidebar-waves][data-ready="true"] .sidebar-waves-band {
+    transition: none;
+  }
+  .sidebar-waves-layer {
+    animation: none;
+  }
+}
+
+/* Rows take the text colour of the band they sit on: a shelf header and every row after it. */
+[data-sidebar-waves] ~ ul > li[data-testid="sidebar-snoozed-header"],
+[data-sidebar-waves] ~ ul > li[data-testid="sidebar-snoozed-header"] ~ li {
+  --color-sidebar-foreground: var(--sidebar-waves-snoozed-foreground);
+  --color-sidebar-muted-foreground: color-mix(
+    in oklab,
+    var(--sidebar-waves-snoozed-foreground) 70%,
+    transparent
+  );
+  --color-sidebar-row-hover: color-mix(
+    in oklab,
+    var(--sidebar-waves-snoozed-foreground) 12%,
+    transparent
+  );
+  --sidebar-icon-color: var(--color-sidebar-muted-foreground);
+}
+
+[data-sidebar-waves] ~ ul > li[data-testid="sidebar-settled-header"],
+[data-sidebar-waves] ~ ul > li[data-testid="sidebar-settled-header"] ~ li {
+  --color-sidebar-foreground: var(--sidebar-waves-settled-foreground);
+  --color-sidebar-muted-foreground: color-mix(
+    in oklab,
+    var(--sidebar-waves-settled-foreground) 70%,
+    transparent
+  );
+  --color-sidebar-row-hover: color-mix(
+    in oklab,
+    var(--sidebar-waves-settled-foreground) 12%,
+    transparent
+  );
+  --sidebar-icon-color: var(--color-sidebar-muted-foreground);
+}
