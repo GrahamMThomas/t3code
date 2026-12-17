@@ -899,13 +899,15 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    // Fork: one machine drops the environment, so a bottom line with nothing else folds.
+    { name: "default", layout: {}, heights: [64, 64, 82, 64, 64] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
       heights: [82, 82, 82, 82, 82],
+      environments: 2,
     },
     {
       name: "everything on one line",
@@ -999,6 +1001,7 @@ describe("sidebar thread card layout", () => {
       layout: { middle: ["title:wrap"] },
       heights: [82, 102, 82, 82, 82],
       reserved: [82, 82, 82, 82, 82],
+      environments: 2,
     },
     {
       // Same height reserves the second line on every card.
@@ -1016,6 +1019,7 @@ describe("sidebar thread card layout", () => {
         hidden: ["projectName"],
       },
       heights: [78, 78, 78, 78, 78],
+      environments: 2,
     },
     {
       // With the time hidden, a status still shows, at the end of the top line.
@@ -1027,6 +1031,7 @@ describe("sidebar thread card layout", () => {
         hidden: ["time"],
       },
       heights: [82, 82, 82, 82, 82],
+      environments: 2,
     },
     {
       // A time that ends the top line sits in the status slot, even after agents fold into it.
@@ -1271,11 +1276,13 @@ describe("sidebar thread card layout", () => {
           timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
         );
       }
-      // The environment shows wherever the layout places it, as on main, even with one machine.
+      // Fork: the environment shows only with two or more machines.
       const resolved = resolveSidebarRowLayout(layout);
-      const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
-        resolved[line].some((token) => token.id === "environment"),
-      );
+      const placesEnvironment =
+        environments === 2 &&
+        (["top", "middle", "bottom"] as const).some((line) =>
+          resolved[line].some((token) => token.id === "environment"),
+        );
       const environmentLabel = state === "long" && environments === 2 ? remoteLabel : "This Mac";
       const showsEnvironment =
         card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||

@@ -60,6 +60,7 @@ import {
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import { useHandoffTrees } from "~/mods/sidebar/useHandoffTrees";
+import { sidebarRowLayoutForMachines } from "~/mods/sidebar/machineLabel";
 import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
@@ -929,13 +930,10 @@ function useSidebarLookups() {
   const serverConfigs = useServerConfigs();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const projectGroups = useSidebarProjectGroups();
-  const hasSeveralMachines = new Set(environments.map((environment) => environment.label)).size > 1;
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const projectIconFallbacksByKey = useAtomValue(projectIconFallbacksByKeyAtom(groupingSettings));
   const environmentLabelById = new Map(
-    hasSeveralMachines
-      ? environments.map((environment) => [environment.environmentId, environment.label] as const)
-      : [],
+    environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
@@ -1305,7 +1303,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const stayOnRouteThread = (threadKey: string) =>
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
-  const rowLayout = resolveSidebarRowLayout(storedRowLayout);
+  const rowLayout = sidebarRowLayoutForMachines(
+    resolveSidebarRowLayout(storedRowLayout),
+    environmentLabelById.values(),
+  );
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
   const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
