@@ -1,4 +1,4 @@
-export type WaveShelf = "snoozed" | "settled";
+export type WaveShelf = "working" | "snoozed" | "settled";
 
 interface WaveLayer {
   readonly colorVar: string;
@@ -7,24 +7,27 @@ interface WaveLayer {
   readonly seed: number;
 }
 
-export const WAVE_SHELVES: ReadonlyArray<WaveShelf> = ["snoozed", "settled"];
+export const WAVE_SHELVES: ReadonlyArray<WaveShelf> = ["working", "snoozed", "settled"];
 
 /** Distance above a shelf header where its band's crest line sits. */
 export const WAVE_CREST_OFFSET_PX = 34;
-/** Bands are drawn tall and clipped, so a band always reaches the bottom of the list. */
+/** Bands are drawn tall and clipped, so a band always reaches the bottom of the sidebar. */
 export const WAVE_BAND_HEIGHT_PX = 4000;
 /** Drawn twice the visible width so the idle drift loops without a seam. */
 export const WAVE_PATH_WIDTH = 600;
 
 export const WAVE_LAYERS: Readonly<Record<WaveShelf, ReadonlyArray<WaveLayer>>> = {
-  snoozed: [
+  working: [
     { colorVar: "--sidebar-waves-1", base: 30, amplitude: 18, seed: 0.4 },
     { colorVar: "--sidebar-waves-2", base: 64, amplitude: 12, seed: 2.1 },
   ],
-  settled: [
+  snoozed: [
     { colorVar: "--sidebar-waves-3", base: 30, amplitude: 16, seed: 1.3 },
-    { colorVar: "--sidebar-waves-4", base: 58, amplitude: 13, seed: 3.0 },
-    { colorVar: "--sidebar-waves-5", base: 88, amplitude: 10, seed: 4.4 },
+    { colorVar: "--sidebar-waves-4", base: 60, amplitude: 12, seed: 3.0 },
+  ],
+  settled: [
+    { colorVar: "--sidebar-waves-5", base: 30, amplitude: 14, seed: 4.4 },
+    { colorVar: "--sidebar-waves-6", base: 62, amplitude: 10, seed: 5.2 },
   ],
 };
 
