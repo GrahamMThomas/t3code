@@ -10,10 +10,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestSnoozeWakeReactor from "./orchestration-v2/PullRequestSnoozeWakeReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
-import * as TicketBranchLinkReactor from "./orchestration-v2/TicketBranchLinkReactor.ts";
-import * as TicketExternalLinkReactor from "./orchestration-v2/TicketExternalLinkReactor.ts";
-import * as TicketMessageLinkReactor from "./orchestration-v2/TicketMessageLinkReactor.ts";
-import * as ThreadTitleRefreshReactor from "./orchestration-v2/ThreadTitleRefreshReactor.ts";
+import * as ForkServerLayers from "./mods/serverLayers.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
@@ -136,7 +133,6 @@ import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
 import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as DeviceService from "./device/DeviceService.ts";
-import * as BeadsTicketReader from "./tickets/BeadsTicketReader.ts";
 import * as DeviceHubProxy from "./device/DeviceHubProxy.ts";
 import * as PreviewManager from "./preview/Manager.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
@@ -612,8 +608,6 @@ const layerDevice = DeviceService.layer.pipe(
   Layer.provide(NetService.layer),
 );
 
-const layerBeadsTicketReader = BeadsTicketReader.layer.pipe(Layer.provide(ProcessRunner.layer));
-
 const layerWorkspaceEntries = WorkspaceEntries.layer.pipe(Layer.provide(WorkspacePaths.layer));
 
 const layerWorkspaceFileSystem = WorkspaceFileSystem.layer.pipe(
@@ -835,33 +829,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const service = yield* TicketBranchLinkReactor.TicketBranchLinkReactor;
-      yield* service.start();
-    }),
-  ).pipe(Layer.provide(TicketBranchLinkReactor.layer)),
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const service = yield* ThreadTitleRefreshReactor.ThreadTitleRefreshReactor;
-      yield* service.start();
-    }),
-  ).pipe(Layer.provide(ThreadTitleRefreshReactor.layer)),
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const service = yield* TicketMessageLinkReactor.TicketMessageLinkReactor;
-      yield* service.start();
-    }),
-  ).pipe(Layer.provide(TicketMessageLinkReactor.layer)),
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const service = yield* TicketExternalLinkReactor.TicketExternalLinkReactor;
-      yield* service.start();
-    }),
-  ).pipe(
-    Layer.provide(TicketExternalLinkReactor.layer),
-    Layer.provide(RuntimeLayer.layerProjectService),
-  ),
+  ForkServerLayers.layerReactors,
   Layer.effectDiscard(
     Effect.gen(function* () {
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();
@@ -916,7 +884,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(layerGit),
   Layer.provideMerge(layerVcs),
   Layer.provideMerge(
-    Layer.mergeAll(layerTerminal, layerPreview, layerDevice, layerBeadsTicketReader),
+    Layer.mergeAll(
+      layerTerminal,
+      layerPreview,
+      layerDevice,
+      ForkServerLayers.layerBeadsTicketReader,
+    ),
   ),
   Layer.provideMerge(HistoryReads.layer.pipe(Layer.provideMerge(layerPersistence))),
   Layer.provideMerge(Layer.mergeAll(Keybindings.layer, UsageLimitSources.layer)),

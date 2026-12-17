@@ -114,7 +114,7 @@ import * as PullRequestReadCache from "./PullRequestReadCache.ts";
 import * as PullRequestProviderRegistry from "./PullRequestProviderRegistry.ts";
 import * as ViewedFiles from "./pullRequestViewedFiles.ts";
 import { toChangeBreakdown } from "./pullRequestChangeBreakdown.ts";
-import { viewerReviewOf } from "./pullRequestViewerReview.ts";
+import { makeViewerLogin, withViewerReview } from "./mods/viewerReview.ts";
 import { ExtraRemoteIdentities, withExtraRemotes } from "../mods/ExtraRemoteIdentities.ts";
 
 export interface PullRequestMergeEvent extends PullRequestRef {
@@ -2097,12 +2097,6 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const viewerLogin: PullRequestService["Service"]["viewerLogin"] = (input) =>
-    requireProject(input).pipe(
-      Effect.flatMap(viewerOf),
-      Effect.orElseSucceed(() => null),
-    );
-
   const routingIdentity: PullRequestService["Service"]["routingIdentity"] = Effect.fn(
     "PullRequestService.routingIdentity",
   )(function* (input) {
@@ -2250,30 +2244,11 @@ const make = Effect.gen(function* () {
           Effect.mapError(toPullRequestError("summary")),
           observeRead,
           Effect.flatMap(({ value, observedAt }) =>
-            withViewerReview(project, value, toSummary(project, value, observedAt)),
+            withViewerReview(viewerOf, project, value, toSummary(project, value, observedAt)),
           ),
         );
       }),
     );
-
-  const withViewerReview = (
-    project: SupportedProject,
-    changeRequest: ProviderChangeRequestSummary | ProviderChangeRequestDetail,
-    summary: PullRequestSummary,
-  ): Effect.Effect<PullRequestSummary> => {
-    const reviewers = "reviewerStates" in changeRequest ? changeRequest.reviewerStates : undefined;
-    if (reviewers === undefined) return Effect.succeed(summary);
-    return viewerOf(project).pipe(
-      Effect.map((viewer) => {
-        const viewerReview = viewerReviewOf({
-          author: changeRequest.author?.login ?? null,
-          viewer,
-          reviewers,
-        });
-        return viewerReview === undefined ? summary : { ...summary, viewerReview };
-      }),
-    );
-  };
 
   const stackUncached: PullRequestService["Service"]["stack"] = (input, options) =>
     requireProject(input).pipe(
@@ -5133,7 +5108,7 @@ const make = Effect.gen(function* () {
     artifacts: credentialCached((input: PullRequestArtifactsInput) =>
       Cache.get(artifactsCache, [refCacheKey(input), input.page, input.headSha] as const),
     ),
-    viewerLogin,
+    viewerLogin: makeViewerLogin(requireProject, viewerOf),
     changes,
     servesProject,
     addressedProject,

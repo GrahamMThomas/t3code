@@ -194,7 +194,8 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
-import { resolveWorkingCheckout } from "../../vcs/checkoutRoots.ts";
+import { claudeRulesMayCoverMcpTool } from "./mods/claudeMcpRuleCoverage.ts";
+import { makeClaudeWorkingCheckoutHooks } from "./mods/claudeWorkingCheckout.ts";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
 import {
   claudeProgramReader,
@@ -1104,38 +1105,6 @@ function withoutForgedMcpApp(output: ClaudeNativeToolOutput): ClaudeNativeToolOu
   return compactDynamicToolOutput(value)?.[MCP_APP_OUTPUT_KEY] === undefined
     ? output
     : { type: "structured_tool_use_result", value: { result: value } };
-}
-
-function claudeRuleGlobMatches(pattern: string, name: string): boolean {
-  const source = pattern
-    .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${source}$`).test(name);
-}
-
-/**
- * A rule may cover a tool when it is the tool's name, a `__` prefix of it (server-wide), a glob
- * matching it, or ends in its tool part (the same tool on a server alias T3 can't list).
- * Rules naming another tool or server are trusted not to be aliases for this one.
- */
-function claudeRulesMayCoverMcpTool(
-  rules: ReadonlyArray<ClaudePermissionRule>,
-  behaviors: ReadonlyArray<ClaudePermissionRule["behavior"]>,
-  server: string,
-  tool: string,
-): boolean {
-  const toolName = claudeMcpToolName(server, tool);
-  const toolPart = `__${claudeMcpToolNamePart(tool)}`;
-  return rules.some((entry) => {
-    const name = entry.rule.split("(", 1)[0] ?? entry.rule;
-    if (!behaviors.includes(entry.behavior) || entry.notInEffect === true) return false;
-    if (name.includes("*")) return claudeRuleGlobMatches(name, toolName);
-    return (
-      name.startsWith("mcp__") &&
-      (toolName === name || toolName.startsWith(`${name}__`) || name.endsWith(toolPart))
-    );
-  });
 }
 
 /**
@@ -15279,28 +15248,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 return pendingWake !== undefined && (yield* pendingWake) ? { continue: false } : {};
               }),
             );
-          const launchCwd = turnInput.runtimePolicy.cwd;
-          const reportWorkingCheckout = (cwd: string) =>
-            launchCwd === null
-              ? Effect.void
-              : resolveWorkingCheckout({ cwd, launchCwd }).pipe(
-                  Effect.provideService(FileSystem.FileSystem, fileSystem),
-                  Effect.provideService(Path.Path, path),
-                  Effect.flatMap((workingCheckoutPath) =>
-                    workingCheckoutPath === null
-                      ? Effect.void
-                      : emitProviderEvent({
-                          type: "thread_working_checkout.updated",
-                          driver: CLAUDE_PROVIDER,
-                          threadId: turnInput.threadId,
-                          workingCheckoutPath,
-                        }),
-                  ),
-                );
-          const onCwdChanged: HookCallback = (hookInput) =>
-            hookInput.hook_event_name === "CwdChanged"
-              ? runPromise(reportWorkingCheckout(hookInput.new_cwd).pipe(Effect.as({})))
-              : Promise.resolve({});
+          const { reportWorkingCheckout, onCwdChanged } = makeClaudeWorkingCheckoutHooks({
+            launchCwd: turnInput.runtimePolicy.cwd,
+            threadId: turnInput.threadId,
+            fileSystem,
+            path,
+            emitProviderEvent,
+            runPromise,
+          });
           const mcpOverrides = claudeMcpQueryOverrides({
             mcpSession,
             readOnlySandbox:
@@ -15827,12 +15782,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       !context.stopping && (yield* Ref.get(queryContext))?.query === querySession;
                     if (live) {
                       yield* markOpenedNativeThread(context.nativeThreadId);
-                      if (reportedCwd !== null) {
-                        // A new process's shell starts in the launch folder.
-                        yield* reportWorkingCheckout(reportedCwd);
-                        if (adapterOptions.onSessionInit) {
-                          yield* adapterOptions.onSessionInit(reportedCwd);
-                        }
+                      // A new process's shell starts in the launch folder.
+                      if (reportedCwd !== null) yield* reportWorkingCheckout(reportedCwd);
+                      if (reportedCwd !== null && adapterOptions.onSessionInit) {
+                        yield* adapterOptions.onSessionInit(reportedCwd);
                       }
                     }
                   }

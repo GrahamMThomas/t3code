@@ -45,9 +45,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { unsetInheritedRepositoryEnv } from "../vcs/VcsProcess.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
-import { threadLinkCommand } from "../mods/threadLinkCommand.ts";
-import { threadTagCommand } from "../mods/threadTagCommand.ts";
-import { threadWatchCommand } from "../mods/threadWatchCommand.ts";
+import { forkThreadSubcommands } from "../mods/threadSubcommands.ts";
 
 /**
  * Short enough that a run which stops to ask the user something is noticed
@@ -266,12 +264,16 @@ export const ThreadToolSessionConnector = Context.Reference<typeof mcpToolSessio
 );
 
 /**
- * Runs `run` against the server that owns this base dir, with the server's
- * auth service so the CLI can sign itself in. Fails when no server is running.
+ * Signs in as a short-lived MCP client of the running server, the same way an
+ * outside agent does, and revokes that session when the command ends.
  */
-export const withRunningServer = Effect.fn("cli.thread.withRunningServer")(function* <A, E, R>(
-  flags: { readonly baseDir: Option.Option<string>; readonly json: boolean },
-  run: (origin: string) => Effect.Effect<A, E, R>,
+export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function* <A, E, R>(
+  flags: {
+    readonly baseDir: Option.Option<string>;
+    readonly json: boolean;
+    readonly clientLabel?: string;
+  },
+  run: (tools: ThreadTools) => Effect.Effect<A, E, R>,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
   const config = yield* resolveCliAuthConfig(flags, logLevel, { quietLogs: flags.json });
@@ -281,7 +283,27 @@ export const withRunningServer = Effect.fn("cli.thread.withRunningServer")(funct
     if (Option.isNone(runtimeState)) {
       return yield* new ThreadServerNotRunningError({ baseDir: config.baseDir });
     }
-    return yield* run(runtimeState.value.origin);
+    const origin = runtimeState.value.origin;
+    const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
+    const issued = yield* Effect.acquireRelease(
+      environmentAuth.issueMcpClientSession({
+        label: flags.clientLabel ?? "t3 thread cli",
+        // The CLI runs as the machine's owner. New threads still start at
+        // the project's default mode, never at this ceiling by default.
+        access: "full-access",
+        peerLink: false,
+        client: { deviceType: "bot" },
+      }),
+      (session) =>
+        environmentAuth.revokeSession(session.sessionId).pipe(Effect.ignore({ log: true })),
+    );
+    const connectSession = yield* ThreadToolSessionConnector;
+    const session = yield* connectSession({
+      endpoint: new URL("/mcp", origin).href,
+      authorization: `Bearer ${issued.token}`,
+      clientName: "t3-thread-cli",
+    }).pipe(Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })));
+    return yield* run(makeThreadTools(session, origin));
   }).pipe(
     Effect.scoped,
     Effect.provideService(References.MinimumLogLevel, minimumLogLevel),
@@ -293,44 +315,6 @@ export const withRunningServer = Effect.fn("cli.thread.withRunningServer")(funct
     ),
   );
 });
-
-/**
- * Signs in as a short-lived MCP client of the running server, the same way an
- * outside agent does, and revokes that session when the command ends.
- */
-export const withThreadTools = <A, E, R>(
-  flags: {
-    readonly baseDir: Option.Option<string>;
-    readonly json: boolean;
-    readonly clientLabel?: string;
-  },
-  run: (tools: ThreadTools) => Effect.Effect<A, E, R>,
-) =>
-  withRunningServer(
-    flags,
-    Effect.fn("cli.thread.withThreadTools")(function* (origin) {
-      const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
-      const issued = yield* Effect.acquireRelease(
-        environmentAuth.issueMcpClientSession({
-          label: flags.clientLabel ?? "t3 thread cli",
-          // The CLI runs as the machine's owner. New threads still start at
-          // the project's default mode, never at this ceiling by default.
-          access: "full-access",
-          peerLink: false,
-          client: { deviceType: "bot" },
-        }),
-        (session) =>
-          environmentAuth.revokeSession(session.sessionId).pipe(Effect.ignore({ log: true })),
-      );
-      const connectSession = yield* ThreadToolSessionConnector;
-      const session = yield* connectSession({
-        endpoint: new URL("/mcp", origin).href,
-        authorization: `Bearer ${issued.token}`,
-        clientName: "t3-thread-cli",
-      }).pipe(Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })));
-      return yield* run(makeThreadTools(session, origin));
-    }),
-  );
 
 const readMessageArgument = Effect.fn("cli.thread.readMessage")(function* (argument: string) {
   const text =
@@ -1465,9 +1449,7 @@ export const threadCommand = Command.make("thread").pipe(
     threadStartCommand,
     threadSendCommand,
     threadShowCommand,
-    threadLinkCommand,
-    threadTagCommand,
-    threadWatchCommand,
+    ...forkThreadSubcommands,
     threadConfigureCommand,
   ]),
 );

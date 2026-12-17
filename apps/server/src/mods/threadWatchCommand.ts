@@ -25,8 +25,8 @@ import {
   reportThreadErrors,
   resolveProjectIn,
   ThreadServerUnreachableError,
-  withRunningServer,
 } from "../cli/thread.ts";
+import { withRunningServer } from "./withRunningServer.ts";
 import type { ThreadWatchLine, ThreadWatchState } from "./threadWatchLines.ts";
 
 // The scope revokes the session on exit; the TTL bounds one a killed watcher leaves behind.

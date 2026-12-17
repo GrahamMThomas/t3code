@@ -95,7 +95,6 @@ import {
   TurnItemId,
   TrimmedNonEmptyString,
   managedRuntimeModeCeilingMessage,
-  threadTicketKeysEqual,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
@@ -119,6 +118,7 @@ import { withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import { ownBranchPullRequestOf } from "@t3tools/shared/threadPullRequests";
+import { applyThreadTicketCommand, unsnoozedByPullRequestReview } from "./mods/threadMods.ts";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
@@ -4982,16 +4982,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
         ),
       );
-    // A snooze set again while the host was read waits for news after it, not before.
-    if (
-      thread.snoozedUntil == null ||
-      thread.snoozedAt == null ||
-      DateTime.formatIso(thread.snoozedAt) !== command.snoozedAt ||
-      thread.archivedAt !== null
-    ) {
-      return;
-    }
     const now = yield* DateTime.now;
+    const payload = unsnoozedByPullRequestReview(thread, command.snoozedAt, now);
+    if (payload === null) return;
     yield* emit(
       events,
       command,
@@ -5000,13 +4993,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       threadId: command.threadId,
       providerInstanceId: thread.providerInstanceId,
       occurredAt: now,
-      payload: {
-        ...thread,
-        snoozedUntil: null,
-        snoozedAt: null,
-        lastSnoozeWakeAt: now,
-        updatedAt: now,
-      },
+      payload,
     });
   });
 
@@ -5976,25 +5963,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             updatedAt: thread.updatedAt,
           };
         }
-        case "thread.ticket.link": {
-          const current = thread.tickets ?? [];
-          if (current.some((link) => threadTicketKeysEqual(link, command.ticket))) return thread;
-          return {
-            ...thread,
-            tickets: [
-              ...current,
-              { ...command.ticket, source: command.source, linkedAt: DateTime.formatIso(now) },
-            ],
-          };
-        }
-        case "thread.ticket.unlink": {
-          const current = thread.tickets ?? [];
-          if (!current.some((link) => threadTicketKeysEqual(link, command.ticket))) return thread;
-          return {
-            ...thread,
-            tickets: current.filter((link) => !threadTicketKeysEqual(link, command.ticket)),
-          };
-        }
+        case "thread.ticket.link":
+        case "thread.ticket.unlink":
+          return applyThreadTicketCommand(thread, command, now);
         case "thread.tool-overrides.set":
           return { ...thread, toolOverrides: command.toolOverrides };
         case "thread.group.set":

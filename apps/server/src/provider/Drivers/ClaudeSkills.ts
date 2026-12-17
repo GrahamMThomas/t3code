@@ -12,14 +12,18 @@ import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 
-import { findRepositoryRoot } from "../../vcs/checkoutRoots.ts";
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeResetCredits.ts";
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { quoteColonPlainScalars } from "./skillFrontmatter.ts";
+import {
+  claudeSkillsDirectories,
+  discoverSkillsDirPluginSkillRoots,
+  type SkillsDirectory,
+} from "./mods/claudeSkillsDirPlugins.ts";
 
-type ClaudeSkillScope = "user" | "project";
+export type ClaudeSkillScope = "user" | "project";
 
-type ClaudeSkillRoot = {
+export type ClaudeSkillRoot = {
   readonly directory: string;
   readonly scope: ClaudeSkillScope;
   readonly prefix?: string;
@@ -158,6 +162,28 @@ function claudeSettingsPaths(
     ...claudeManagedSettingsPaths(path, platform, environment),
   ];
 }
+
+// Untraced: skill discovery resolves every distinct plugin project path, too often for spans.
+const findRepositoryRoot = Effect.fnUntraced(function* (
+  cwd: string,
+): Effect.fn.Return<string | undefined, never, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  let current = path.resolve(cwd);
+  while (true) {
+    const isRoot = yield* fileSystem
+      .exists(path.join(current, ".git"))
+      .pipe(Effect.orElseSucceed(() => false));
+    if (isRoot) {
+      return current;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return undefined;
+    }
+    current = parent;
+  }
+});
 
 const findPluginRepositoryRoot = Effect.fnUntraced(function* (cwd: string) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -356,7 +382,7 @@ const decodeSyncedPlugin = Schema.decodeUnknownOption(
 const ACCOUNT_UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Claude compares plugin names case-insensitively. */
-function pluginNameKey(name: string): string {
+export function pluginNameKey(name: string): string {
   return name.normalize("NFC").toLowerCase();
 }
 
@@ -373,7 +399,7 @@ function isInsideDirectory(path: Path.Path, directory: string, candidate: string
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
-const readPluginManifest = Effect.fn("readPluginManifest")(function* (pluginPath: string) {
+export const readPluginManifest = Effect.fn("readPluginManifest")(function* (pluginPath: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   return yield* fileSystem
@@ -413,7 +439,7 @@ const containedSkillDirectories = Effect.fn("containedSkillDirectories")(functio
   return directories;
 });
 
-const pluginSkillRoots = Effect.fn("pluginSkillRoots")(function* (
+export const pluginSkillRoots = Effect.fn("pluginSkillRoots")(function* (
   installPath: string,
   scope: ClaudeSkillScope,
   prefix: string,
@@ -550,44 +576,6 @@ const discoverInlinePluginSkillRoots = Effect.fn("discoverInlinePluginSkillRoots
       if (managedPluginNames.has(pluginNameKey(prefix))) continue;
       names.add(pluginNameKey(prefix));
       roots.push(...(yield* pluginSkillRoots(installPath, "user", prefix, manifest)));
-    }
-  }
-  return { roots, names };
-});
-
-type SkillsDirectory = { readonly directory: string; readonly scope: ClaudeSkillScope };
-
-/**
- * Manifest-bearing plugin folders Claude Code auto-loads from `.claude/skills/` as
- * `<name>@skills-dir`. Inline and installed plugins of the same name win, so they come in claimed.
- */
-const discoverSkillsDirPluginSkillRoots = Effect.fn("discoverSkillsDirPluginSkillRoots")(function* (
-  skillsDirectories: ReadonlyArray<SkillsDirectory>,
-  claimedPluginNames: ReadonlySet<string>,
-  enabledPlugins: ReadonlyMap<string, boolean>,
-  managedPluginNames: ReadonlySet<string>,
-) {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const roots: Array<ClaudeSkillRoot> = [];
-  const names = new Set<string>();
-  for (const { directory, scope } of skillsDirectories) {
-    const children = yield* fileSystem
-      .readDirectory(directory)
-      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-    for (const child of [...children].sort()) {
-      const pluginPath = path.join(directory, child);
-      const manifest = yield* readPluginManifest(pluginPath);
-      if (manifest === undefined) continue;
-      const prefix = manifest.name ?? child;
-      const key = pluginNameKey(prefix);
-      if (claimedPluginNames.has(key) || names.has(key) || managedPluginNames.has(key)) continue;
-      const setting = enabledPlugins.get(`${prefix}@skills-dir`);
-      if (setting === false || (setting === undefined && manifest.defaultEnabled === false)) {
-        continue;
-      }
-      names.add(key);
-      roots.push(...(yield* pluginSkillRoots(pluginPath, scope, prefix, manifest)));
     }
   }
   return { roots, names };
@@ -972,10 +960,7 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
     managedPluginNames,
   );
 
-  const skillsDirectories: ReadonlyArray<SkillsDirectory> = [
-    { directory: path.join(configDirPath, "skills"), scope: "user" },
-    ...(cwd ? [{ directory: path.join(cwd, ".claude", "skills"), scope: "project" as const }] : []),
-  ];
+  const skillsDirectories = claudeSkillsDirectories(path, configDirPath, cwd);
 
   const roots: ReadonlyArray<ClaudeSkillRoot> = [
     ...(managedDirectory
