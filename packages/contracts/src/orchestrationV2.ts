@@ -54,7 +54,8 @@ import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
-import { StoredThreadTickets, ThreadTicketLinkSource, ThreadTicketRef } from "./threadTickets.ts";
+import * as OrchestrationV2Mods from "./mods/orchestrationV2.ts";
+export { OrchestrationV2ThreadRelationship } from "./mods/orchestrationV2.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
 import {
@@ -243,13 +244,9 @@ export const OrchestrationV2ProviderRef = Schema.Struct({
 });
 export type OrchestrationV2ProviderRef = typeof OrchestrationV2ProviderRef.Type;
 
-/** A handoff is a separate top-level thread another thread launched; it stays listed. */
-export const OrchestrationV2ThreadRelationship = Schema.Literals(["fork", "subagent", "handoff"]);
-export type OrchestrationV2ThreadRelationship = typeof OrchestrationV2ThreadRelationship.Type;
-
 export const OrchestrationV2AppThreadLineage = Schema.Struct({
   parentThreadId: Schema.NullOr(ThreadId),
-  relationshipToParent: Schema.NullOr(OrchestrationV2ThreadRelationship),
+  relationshipToParent: Schema.NullOr(OrchestrationV2Mods.OrchestrationV2ThreadRelationship),
   rootThreadId: ThreadId,
   sideChat: Schema.optional(Schema.Boolean),
   /** An agent step of a workflow run, which the thread's `workflowRun` names. */
@@ -609,8 +606,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(GitRefName),
   worktreePath: Schema.NullOr(NonBlankString),
-  /** Root of the checkout of the thread's repo its agent's shell is in; absent before Claude reports one. */
-  workingCheckoutPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  ...OrchestrationV2Mods.ForkThreadFields.fields,
   linkedPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
   pullRequests: Schema.optional(Schema.Array(ThreadPullRequestLink)),
   branchPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
@@ -658,8 +654,6 @@ export const OrchestrationV2AppThread = Schema.Struct({
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
-  /** Absent on threads written before ticket links existed; read as empty. */
-  tickets: Schema.optional(StoredThreadTickets),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
@@ -2509,7 +2503,6 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.pin-reordered",
       "thread.active-reordered",
       "thread.tags-updated",
-      "thread.tickets-updated",
       "thread.tool-overrides-updated",
       "thread.visited",
       "thread.marked-unread",
@@ -2521,7 +2514,7 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.model-selection-updated",
       "thread.provider-switched",
       "thread.guest-share-updated",
-      "thread.working-checkout-updated",
+      ...OrchestrationV2Mods.forkThreadEventTypes,
     ]),
     payload: OrchestrationV2AppThread,
   }),
@@ -2722,8 +2715,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(GitRefName),
   worktreePath: Schema.NullOr(NonBlankString),
-  /** Root of the checkout of the thread's repo its agent's shell is in; absent before Claude reports one. */
-  workingCheckoutPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  ...OrchestrationV2Mods.ForkThreadFields.fields,
   linkedPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
   pullRequests: Schema.optional(Schema.Array(ThreadPullRequestLink)),
   branchPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
@@ -2792,8 +2784,6 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
-  /** Absent on threads written before ticket links existed; read as empty. */
-  tickets: Schema.optional(StoredThreadTickets),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
@@ -2823,7 +2813,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   interactionMode: Schema.optionalKey(OrchestrationV2ThreadShell.fields.interactionMode),
   branch: Schema.optionalKey(OrchestrationV2ThreadShell.fields.branch),
   worktreePath: Schema.optionalKey(OrchestrationV2ThreadShell.fields.worktreePath),
-  workingCheckoutPath: OrchestrationV2ThreadShell.fields.workingCheckoutPath,
+  ...OrchestrationV2Mods.ForkThreadFields.fields,
   linkedPullRequest: OrchestrationV2ThreadShell.fields.linkedPullRequest,
   pullRequests: OrchestrationV2ThreadShell.fields.pullRequests,
   branchPullRequest: OrchestrationV2ThreadShell.fields.branchPullRequest,
@@ -2885,7 +2875,6 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activeOrderKey: OrchestrationV2ThreadShell.fields.activeOrderKey,
   activeOrderAt: OrchestrationV2ThreadShell.fields.activeOrderAt,
   tags: OrchestrationV2ThreadShell.fields.tags,
-  tickets: OrchestrationV2ThreadShell.fields.tickets,
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
@@ -3398,7 +3387,6 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.pin-reordered",
       "thread.active-reordered",
       "thread.tags-updated",
-      "thread.tickets-updated",
       "thread.tool-overrides-updated",
       "thread.visited",
       "thread.marked-unread",
@@ -3410,7 +3398,7 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.model-selection-updated",
       "thread.provider-switched",
       "thread.guest-share-updated",
-      "thread.working-checkout-updated",
+      ...OrchestrationV2Mods.forkThreadEventTypes,
     ]),
     payload: OrchestrationV2AppThreadJson,
   }),
@@ -3571,8 +3559,7 @@ export const OrchestrationV2Command = Schema.Union([
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
-    /** The thread that handed this one off; stored as a listed `handoff` lineage parent. */
-    handoffParentThreadId: Schema.optional(ThreadId),
+    ...OrchestrationV2Mods.ForkThreadCreateFields.fields,
     importedNativeThread: Schema.optional(
       Schema.Struct({
         ref: Schema.Struct({
@@ -3689,19 +3676,7 @@ export const OrchestrationV2Command = Schema.Union([
     tag: ThreadTag,
     tagged: Schema.Boolean,
   }),
-  Schema.Struct({
-    type: Schema.Literal("thread.ticket.link"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    ticket: ThreadTicketRef,
-    source: ThreadTicketLinkSource,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("thread.ticket.unlink"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    ticket: ThreadTicketRef,
-  }),
+  ...OrchestrationV2Mods.forkThreadCommands,
   Schema.Struct({
     /** Joins a group (object) or leaves it (null). Rejected when the thread is not in `expectedGroup`. */
     type: Schema.Literal("thread.group.set"),
@@ -4183,13 +4158,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     /** A push may change the head. A CI rerun keeps it. */
     afterPush: Schema.optional(Schema.Literal(true)),
   }),
-  /** Ends the snooze that began at `snoozedAt`, after its pull request drew a review or comment. */
-  Schema.Struct({
-    type: Schema.Literal("thread.pull-request-review.unsnooze"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    snoozedAt: IsoDateTime,
-  }),
+  ...OrchestrationV2Mods.forkInternalThreadCommands,
   Schema.Struct({
     type: Schema.Literal("thread.pull-request-watch.sync"),
     commandId: CommandId,

@@ -31,7 +31,6 @@ import {
   type ThreadId,
   type ThreadToolOverrides,
   type ThreadEnvMode,
-  type ThreadTag,
   type UploadChatAttachment,
   type GuestMessageId,
 } from "@t3tools/contracts";
@@ -57,7 +56,7 @@ import {
 import type { RpcSession } from "../rpc/session.ts";
 import { findRevertCheckpoint } from "../state/threadCheckpoints.ts";
 
-interface CommandMetadata {
+export interface CommandMetadata {
   readonly commandId?: CommandId;
   readonly createdAt?: string;
   readonly creationSource?: OrchestrationV2CreationSource;
@@ -146,11 +145,6 @@ export interface SnoozeThreadInput extends ThreadCommandInput {
 
 export interface UnsnoozeThreadInput extends ThreadCommandInput {
   readonly reason: "user";
-}
-
-export interface SetThreadTagInput extends ThreadCommandInput {
-  readonly tag: ThreadTag;
-  readonly tagged: boolean;
 }
 
 export interface VisitThreadInput extends ThreadCommandInput {
@@ -341,7 +335,7 @@ export interface EditQueuedRunInput extends ThreadCommandInput {
   };
 }
 
-const allocateCommandId = Effect.fn("EnvironmentCommands.allocateCommandId")(function* (
+export const allocateCommandId = Effect.fn("EnvironmentCommands.allocateCommandId")(function* (
   input: CommandMetadata,
 ) {
   if (input.commandId !== undefined) return input.commandId;
@@ -369,7 +363,7 @@ export function withCommandDispatch<A, E, R, D>(
   });
 }
 
-const dispatch = Effect.fnUntraced(function* (command: OrchestrationV2Command) {
+export const dispatch = Effect.fnUntraced(function* (command: OrchestrationV2Command) {
   const observe = yield* CommandDispatchObserver;
   if (observe === undefined)
     return yield* request(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, command);
@@ -769,18 +763,6 @@ export const unsnoozeThread = Effect.fn("EnvironmentCommands.unsnoozeThread")(fu
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     reason: input.reason,
-  });
-});
-
-export const setThreadTag = Effect.fn("EnvironmentCommands.setThreadTag")(function* (
-  input: SetThreadTagInput,
-) {
-  return yield* dispatch({
-    type: "thread.tag.set",
-    commandId: yield* allocateCommandId(input),
-    threadId: input.threadId,
-    tag: input.tag,
-    tagged: input.tagged,
   });
 });
 
@@ -1456,32 +1438,3 @@ export const unlinkThreadPullRequest = Effect.fn("EnvironmentCommands.unlinkThre
     });
   },
 );
-
-export type LinkThreadTicketInput = Omit<
-  Extract<OrchestrationV2Command, { type: "thread.ticket.link" }>,
-  "type" | "commandId"
-> &
-  CommandMetadata;
-export type UnlinkThreadTicketInput = Omit<
-  Extract<OrchestrationV2Command, { type: "thread.ticket.unlink" }>,
-  "type" | "commandId"
-> &
-  CommandMetadata;
-export const linkThreadTicket = Effect.fn("EnvironmentCommands.linkThreadTicket")(function* (
-  input: LinkThreadTicketInput,
-) {
-  return yield* dispatch({
-    ...input,
-    type: "thread.ticket.link",
-    commandId: yield* allocateCommandId(input),
-  });
-});
-export const unlinkThreadTicket = Effect.fn("EnvironmentCommands.unlinkThreadTicket")(function* (
-  input: UnlinkThreadTicketInput,
-) {
-  return yield* dispatch({
-    ...input,
-    type: "thread.ticket.unlink",
-    commandId: yield* allocateCommandId(input),
-  });
-});

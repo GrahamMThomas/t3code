@@ -41,7 +41,6 @@ import {
   resumeThreadQueue,
   retryWorkspacePreparation,
   linkThreadPullRequest,
-  linkThreadTicket,
   linkThreadIssue,
   respondToThreadApproval,
   respondToThreadUserInput,
@@ -55,14 +54,12 @@ import {
   reorderPinnedThread,
   reorderActiveThread,
   setThreadAutoSettle,
-  setThreadTag,
   settleThread,
   snoozeThread,
   startThreadTurn,
   stopThreadSession,
   unarchiveThread,
   unlinkThreadPullRequest,
-  unlinkThreadTicket,
   unlinkThreadIssue,
   unpinThread,
   unsettleThread,
@@ -72,6 +69,11 @@ import {
   withCommandDispatch,
   watchThreadPullRequest,
 } from "../operations/commands.ts";
+import {
+  linkThreadTicket,
+  setThreadTag,
+  unlinkThreadTicket,
+} from "../operations/mods/threadCommands.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
 import type { EnvironmentNotRegisteredError, EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";

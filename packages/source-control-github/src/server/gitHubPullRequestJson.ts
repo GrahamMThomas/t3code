@@ -43,17 +43,15 @@ import {
   dedupeChecks,
   rollupCheckStatuses,
 } from "@t3tools/source-control-core/server/pullRequestChecks";
-import type {
-  ProviderChangeRequestSummary,
-  ProviderReviewerStates,
-  ProviderReviewState,
-} from "@t3tools/source-control-core/server/PullRequestProvider";
+import type { ProviderChangeRequestSummary } from "@t3tools/source-control-core/server/PullRequestProvider";
+import type { ProviderReviewerStates } from "@t3tools/source-control-core/server/PullRequestProvider";
 
 import type * as GitHubSchema from "../../schema/github.graphql.ts";
 import type {
   PullRequestSummaryFields,
   PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
 } from "./pullRequestBatches.graphql.ts";
+import { toReviewerStates, withReviewGate } from "./mods/reviewerStates.ts";
 import {
   PageInfo as ListingPageInfo,
   PullRequestList,
@@ -1053,42 +1051,6 @@ export interface GitHubPullRequestSummary {
   readonly reviewerStates: ProviderReviewerStates;
 }
 
-function toLatestReviewState(state: string): ProviderReviewState {
-  switch (state) {
-    case "APPROVED":
-      return "approved";
-    case "CHANGES_REQUESTED":
-      return "changes-requested";
-    default:
-      return "other";
-  }
-}
-
-function toReviewerStates(pr: PullRequestSummaryFields): ProviderReviewerStates {
-  return {
-    requested: nodesOf(pr.reviewRequests).flatMap(({ requestedReviewer }) =>
-      requestedReviewer?.__typename === "User" ? [requestedReviewer.login] : [],
-    ),
-    latest: nodesOf(pr.latestReviews).flatMap((review) =>
-      review.author === null || review.isMinimized
-        ? []
-        : [{ login: review.author.login, state: toLatestReviewState(review.state) }],
-    ),
-  };
-}
-
-/** GitHub counts only the branch-protection minimum; an unsatisfied review gate means more owners must still approve. */
-function withReviewGate(
-  decision: PullRequestReviewDecision | null,
-  pr: PullRequestSummaryFields,
-): PullRequestReviewDecision | null {
-  if (decision !== "approved") return decision;
-  const gate = nodesOf(pr.commits)[0]?.commit.status?.reviewGate;
-  return gate === null || gate === undefined || gate.state === "SUCCESS"
-    ? decision
-    : "review-required";
-}
-
 export function toPullRequestSummary(
   pr: PullRequestSummaryFields & Parameters<typeof toStackMembership>[0],
 ): GitHubPullRequestSummary {
@@ -1109,12 +1071,12 @@ export function toPullRequestSummary(
     changedFiles: pr.changedFiles,
     reviewDecision: withReviewGate(
       toReviewDecisionWithReviews(pr.reviewDecision, nodesOf(pr.latestReviews)),
-      pr,
+      nodesOf(pr.commits),
     ),
     checksState: rollupChecksState(rollupStates(pr.commits)),
     mergeability: toMergeability(pr.mergeable),
     ...(pr.stack === undefined ? {} : { stack: toStackMembership(pr) ?? null }),
-    reviewerStates: toReviewerStates(pr),
+    reviewerStates: toReviewerStates(nodesOf(pr.reviewRequests), nodesOf(pr.latestReviews)),
   };
 }
 

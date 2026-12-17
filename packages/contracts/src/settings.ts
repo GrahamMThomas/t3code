@@ -26,6 +26,8 @@ import {
   TrimmedString,
 } from "./baseSchemas.ts";
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
+import * as SettingsMods from "./mods/settings.ts";
+export { TicketLinkSettings } from "./mods/settings.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
@@ -604,7 +606,7 @@ export const ClientSettingsSchema = Schema.Struct({
   // When `sidebarRowLayout` last changed here or by an agent; only newer agent sets apply.
   sidebarRowLayoutSetAt: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  celebrateThreadSettle: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  ...SettingsMods.ForkClientSettingsFields.fields,
   sidebarThreadGroupTint: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
@@ -1138,9 +1140,7 @@ export const SourceControlWritingStyleSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("repo_conventions" as const)),
   ),
   customInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  // Paths read on every generation in custom mode, so the rules can live with an agent skill.
-  commitInstructionsFile: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  changeRequestInstructionsFile: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  ...SettingsMods.ForkWritingStyleFields.fields,
   followChangeRequestTemplates: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
   ),
@@ -1154,8 +1154,7 @@ const LegacySourceControlWritingStyle = TrimmedString.pipe(
       decode: (value): SourceControlWritingStyleSettings => ({
         mode: value.length > 0 ? "custom" : "repo_conventions",
         customInstructions: value,
-        commitInstructionsFile: "",
-        changeRequestInstructionsFile: "",
+        ...SettingsMods.forkLegacyWritingStyleDefaults,
         followChangeRequestTemplates: true,
       }),
       encode: (value) => value.customInstructions,
@@ -1468,15 +1467,6 @@ export const CloudSpeechCredentials = Schema.Struct({
   elevenlabs: CloudSpeechCredential,
 });
 
-export const TicketLinkSettings = Schema.Struct({
-  /** The `<slug>` in linear.app/<slug>/issue/NRX-412. Empty turns branch detection off. */
-  linearWorkspace: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  /** Only these team keys link from a branch name, so `fix-2-bugs` never reads as FIX-2. */
-  linearTeamKeys: Schema.Array(TrimmedNonEmptyString).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
-});
-export type TicketLinkSettings = typeof TicketLinkSettings.Type;
 export const CodexMcpToolApproval = Schema.Struct({
   projectId: ProjectId,
   instanceId: ProviderInstanceId,
@@ -1501,9 +1491,7 @@ export const ServerSettings = Schema.Struct({
   ),
 
   worktreesDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  ticketLinks: TicketLinkSettings.pipe(
-    Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(TicketLinkSettings)({}))),
-  ),
+  ...SettingsMods.ForkServerSettingsFields.fields,
   /** macOS only, Labs beta: clone new worktrees from a cached checkout instead of writing every file. */
   fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Server-maintained history keeps old worktrees eligible for cleanup and review diffs. */
@@ -2332,12 +2320,7 @@ export const ServerSettingsPatch = Schema.Struct({
     }),
   ),
   worktreesDirectory: Schema.optionalKey(TrimmedString),
-  ticketLinks: Schema.optionalKey(
-    Schema.Struct({
-      linearWorkspace: Schema.optionalKey(TrimmedString),
-      linearTeamKeys: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
-    }),
-  ),
+  ...SettingsMods.ForkServerSettingsPatchFields.fields,
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),
@@ -2455,8 +2438,7 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Struct({
       mode: Schema.optionalKey(SourceControlWritingStyleMode),
       customInstructions: Schema.optionalKey(TrimmedString),
-      commitInstructionsFile: Schema.optionalKey(TrimmedString),
-      changeRequestInstructionsFile: Schema.optionalKey(TrimmedString),
+      ...SettingsMods.ForkWritingStylePatchFields.fields,
       followChangeRequestTemplates: Schema.optionalKey(Schema.Boolean),
     }),
   ),
