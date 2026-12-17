@@ -7,9 +7,8 @@
   --sidebar-waves-4: #f496aa;
   --sidebar-waves-5: #ec85a5;
   --sidebar-waves-6: #e2729c;
-  --sidebar-waves-working-foreground: #2b0710;
-  --sidebar-waves-snoozed-foreground: #2b0710;
-  --sidebar-waves-settled-foreground: #24040f;
+  --sidebar-waves-foreground: #24040f;
+  --sidebar-waves-text-shadow: 0 1px 1px rgb(255 255 255 / 0.55);
   --sidebar: var(--sidebar-waves-sky);
   position: relative;
   isolation: isolate;
@@ -23,9 +22,8 @@
   --sidebar-waves-4: #d43464;
   --sidebar-waves-5: #c41e63;
   --sidebar-waves-6: #a3145a;
-  --sidebar-waves-working-foreground: #1c0307;
-  --sidebar-waves-snoozed-foreground: #ffffff;
-  --sidebar-waves-settled-foreground: #ffffff;
+  --sidebar-waves-foreground: #ffffff;
+  --sidebar-waves-text-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 0 1px rgb(0 0 0 / 0.5);
 }
 
 .sidebar-waves-band {
@@ -72,43 +70,30 @@
 }
 
 /*
- * A shelf header and every row after it sit on that shelf's band. Rows read the contrast tokens,
- * which the sidebar computes once from its own palette, so the band overrides them directly.
+ * A shelf header and every row after it sit on a band. Rows read the contrast tokens, which the
+ * sidebar computes once from its own palette, so rows on a band override them directly. Muted text
+ * stays solid because rows add their own transparency on top.
  */
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-working-header"],
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-working-header"] ~ li {
-  --sidebar-waves-foreground: var(--sidebar-waves-working-foreground);
-}
-
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-snoozed-header"],
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-snoozed-header"] ~ li {
-  --sidebar-waves-foreground: var(--sidebar-waves-snoozed-foreground);
-}
-
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-settled-header"],
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-settled-header"] ~ li {
-  --sidebar-waves-foreground: var(--sidebar-waves-settled-foreground);
-}
-
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-working-header"],
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-working-header"] ~ li,
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-snoozed-header"],
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-snoozed-header"] ~ li,
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-settled-header"],
-[data-sidebar-waves-root] ul > li[data-testid="sidebar-settled-header"] ~ li {
+[data-sidebar-waves-root]
+  ul
+  > li:is(
+    [data-testid="sidebar-working-header"],
+    [data-testid="sidebar-working-header"] ~ li,
+    [data-testid="sidebar-snoozed-header"],
+    [data-testid="sidebar-snoozed-header"] ~ li,
+    [data-testid="sidebar-settled-header"],
+    [data-testid="sidebar-settled-header"] ~ li
+  ) {
   --contrast-sidebar-foreground: var(--sidebar-waves-foreground);
   --contrast-foreground: var(--sidebar-waves-foreground);
-  --contrast-sidebar-muted-foreground: color-mix(
-    in oklab,
-    var(--sidebar-waves-foreground) 88%,
-    transparent
-  );
-  --contrast-muted-foreground: var(--contrast-sidebar-muted-foreground);
+  --contrast-sidebar-muted-foreground: var(--sidebar-waves-foreground);
+  --contrast-muted-foreground: var(--sidebar-waves-foreground);
   --contrast-sidebar-border: color-mix(in oklab, var(--sidebar-waves-foreground) 30%, transparent);
   --contrast-sidebar-row-hover: color-mix(
     in oklab,
     var(--sidebar-waves-foreground) 12%,
     transparent
   );
-  --sidebar-icon-color: var(--contrast-sidebar-muted-foreground);
+  --sidebar-icon-color: var(--sidebar-waves-foreground);
+  text-shadow: var(--sidebar-waves-text-shadow);
 }
