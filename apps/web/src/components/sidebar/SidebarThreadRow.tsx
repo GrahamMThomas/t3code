@@ -2226,6 +2226,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
+        <ThreadCallsignSlot threadId={thread.id} treeChild={treeChild} />
         {/* Set through a class, not an inline height: without app CSS (browser tests), the
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
@@ -2236,7 +2237,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
         >
-          <ThreadCallsignSlot threadId={thread.id} treeChild={treeChild} />
           <div
             className={cn(
               "flex min-w-0 gap-1.5",
