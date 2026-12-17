@@ -39,6 +39,7 @@ import { unsetInheritedRepositoryEnv } from "../vcs/VcsProcess.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { threadLinkCommand } from "../mods/threadLinkCommand.ts";
 import { threadTagCommand } from "../mods/threadTagCommand.ts";
+import { threadWatchCommand } from "../mods/threadWatchCommand.ts";
 
 /**
  * Short enough that a run which stops to ask the user something is noticed
@@ -249,16 +250,12 @@ const makeThreadTools = (session: McpToolSession, origin: string) => {
 export type ThreadTools = ReturnType<typeof makeThreadTools>;
 
 /**
- * Signs in as a short-lived MCP client of the running server, the same way an
- * outside agent does, and revokes that session when the command ends.
+ * Runs `run` against the server that owns this base dir, with the server's
+ * auth service so the CLI can sign itself in. Fails when no server is running.
  */
-export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function* <A, E, R>(
-  flags: {
-    readonly baseDir: Option.Option<string>;
-    readonly json: boolean;
-    readonly clientLabel?: string;
-  },
-  run: (tools: ThreadTools) => Effect.Effect<A, E, R>,
+export const withRunningServer = Effect.fn("cli.thread.withRunningServer")(function* <A, E, R>(
+  flags: { readonly baseDir: Option.Option<string>; readonly json: boolean },
+  run: (origin: string) => Effect.Effect<A, E, R>,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
   const config = yield* resolveCliAuthConfig(flags, logLevel, { quietLogs: flags.json });
@@ -268,26 +265,7 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
     if (Option.isNone(runtimeState)) {
       return yield* new ThreadServerNotRunningError({ baseDir: config.baseDir });
     }
-    const origin = runtimeState.value.origin;
-    const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
-    const issued = yield* Effect.acquireRelease(
-      environmentAuth.issueMcpClientSession({
-        label: flags.clientLabel ?? "t3 thread cli",
-        // The CLI runs as the machine's owner. New threads still start at
-        // the project's default mode, never at this ceiling by default.
-        access: "full-access",
-        peerLink: false,
-        client: { deviceType: "bot" },
-      }),
-      (session) =>
-        environmentAuth.revokeSession(session.sessionId).pipe(Effect.ignore({ log: true })),
-    );
-    const session = yield* mcpToolSession({
-      endpoint: new URL("/mcp", origin).href,
-      authorization: `Bearer ${issued.token}`,
-      clientName: "t3-thread-cli",
-    }).pipe(Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })));
-    return yield* run(makeThreadTools(session, origin));
+    return yield* run(runtimeState.value.origin);
   }).pipe(
     Effect.scoped,
     Effect.provideService(References.MinimumLogLevel, minimumLogLevel),
@@ -299,6 +277,43 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
     ),
   );
 });
+
+/**
+ * Signs in as a short-lived MCP client of the running server, the same way an
+ * outside agent does, and revokes that session when the command ends.
+ */
+export const withThreadTools = <A, E, R>(
+  flags: {
+    readonly baseDir: Option.Option<string>;
+    readonly json: boolean;
+    readonly clientLabel?: string;
+  },
+  run: (tools: ThreadTools) => Effect.Effect<A, E, R>,
+) =>
+  withRunningServer(
+    flags,
+    Effect.fn("cli.thread.withThreadTools")(function* (origin) {
+      const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
+      const issued = yield* Effect.acquireRelease(
+        environmentAuth.issueMcpClientSession({
+          label: flags.clientLabel ?? "t3 thread cli",
+          // The CLI runs as the machine's owner. New threads still start at
+          // the project's default mode, never at this ceiling by default.
+          access: "full-access",
+          peerLink: false,
+          client: { deviceType: "bot" },
+        }),
+        (session) =>
+          environmentAuth.revokeSession(session.sessionId).pipe(Effect.ignore({ log: true })),
+      );
+      const session = yield* mcpToolSession({
+        endpoint: new URL("/mcp", origin).href,
+        authorization: `Bearer ${issued.token}`,
+        clientName: "t3-thread-cli",
+      }).pipe(Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })));
+      return yield* run(makeThreadTools(session, origin));
+    }),
+  );
 
 const readMessageArgument = Effect.fn("cli.thread.readMessage")(function* (argument: string) {
   const text =
@@ -361,11 +376,19 @@ const listGitCheckouts = Effect.fn("cli.thread.listGitCheckouts")(function* (dir
  * A path inside a git worktree resolves as the same path in the repository's
  * other checkouts.
  */
-export const resolveProject = Effect.fn("cli.thread.resolveProject")(function* (
-  tools: ThreadTools,
-  identifier: string,
-) {
-  const projects = yield* listAllProjects(tools);
+export const resolveProject = (tools: ThreadTools, identifier: string) =>
+  listAllProjects(tools).pipe(Effect.flatMap((projects) => resolveProjectIn(projects, identifier)));
+
+interface ResolvableProject {
+  readonly id: ProjectId;
+  readonly title: string;
+  readonly workspaceRoot: string;
+}
+
+/** `resolveProject` over a project list the caller already holds. */
+export const resolveProjectIn = Effect.fn("cli.thread.resolveProjectIn")(function* <
+  P extends ResolvableProject,
+>(projects: ReadonlyArray<P>, identifier: string) {
   const byId = projects.find((project) => project.id === identifier);
   if (byId !== undefined) return byId;
 
@@ -409,7 +432,7 @@ export const resolveProject = Effect.fn("cli.thread.resolveProject")(function* (
     return yield* new ThreadProjectNotFoundError({ identifier });
   }
   const relative = path.relative(ownCheckout, target);
-  const matches = new Map<ProjectId, (typeof projects)[number]>();
+  const matches = new Map<ProjectId, P>();
   for (const checkout of listed) {
     if (checkout === ownCheckout) continue;
     const project = deepestContaining(path.join(checkout, relative));
@@ -1121,5 +1144,6 @@ export const threadCommand = Command.make("thread").pipe(
     threadShowCommand,
     threadLinkCommand,
     threadTagCommand,
+    threadWatchCommand,
   ]),
 );

@@ -53,3 +53,4 @@ t3 thread list
 
 - Pass `--worktree <base-branch>`, `--title` / `--generate-title`, `--provider <id> --model <slug>`, `--option id=value` (e.g. `reasoningEffort=high` for Codex, `effort=high` for Claude), or `-` to read the prompt from stdin.
 - `--wait` prints the reply and exits `1` on failure/stop or `2` when waiting for user input. Add `--json` for structured output including the thread ID.
+- `t3 thread watch --json` stays running and prints a line per thread change instead of polling `t3 thread list`: one `snapshot` line per existing thread, a `synchronized` line, then `updated` or `removed` lines. Rows match `t3 thread list --json` plus linked `tickets`. It exits `1` when the server goes away, so run it under a supervisor that restarts it.
