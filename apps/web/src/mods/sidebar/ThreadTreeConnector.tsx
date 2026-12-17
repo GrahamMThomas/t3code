@@ -81,7 +81,7 @@ export function ThreadTreeConnector(props: {
       <button
         type="button"
         aria-expanded={!folded}
-        aria-label={folded ? gt("Show handed-off threads") : gt("Hide handed-off threads")}
+        aria-label={folded ? gt`Show handed-off threads` : gt`Hide handed-off threads`}
         className={cn(
           "absolute start-0 z-20 inline-flex cursor-pointer items-center rounded-sm text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           props.trunk === "card" ? "top-1.5" : "inset-y-0",
@@ -107,7 +107,7 @@ export function ThreadTreeOpenCount(props: {
   return (
     <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
       <AlarmClockIcon aria-hidden className={cn("shrink-0", props.iconClassName)} />
-      {gt("{count} open", { $context: "handed-off threads still open", count: props.count })}
+      {gt({ context: "handed-off threads still open" })`${{ count: props.count }} open`}
     </span>
   );
 }

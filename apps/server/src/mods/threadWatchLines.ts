@@ -85,6 +85,9 @@ export const nextThreadWatchLines = (
     case "thread.removed":
       if (item.location === "active") remove(item.threadId);
       break;
+    // Only sent to subscribers that pass acceptShellDeltas, which `t3 thread watch` does not.
+    case "cursor":
+    case "thread.patched":
     case "synchronized":
     case "snapshot-required":
     case "project.updated":

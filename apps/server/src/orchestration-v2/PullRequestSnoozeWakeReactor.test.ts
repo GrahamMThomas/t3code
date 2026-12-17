@@ -5,6 +5,7 @@ import {
   ThreadId,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -12,9 +13,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 
-import * as PullRequestService from "../pullRequest/PullRequestService.ts";
+import { pullRequestServiceTestLayer } from "../../testkit/PullRequestFixtures.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as PullRequestSnoozeWakeReactor from "./PullRequestSnoozeWakeReactor.ts";
 
 const actor = (login: string) => ({ login, name: null, avatarUrl: null });
@@ -90,21 +94,39 @@ const makeHarness = Effect.fn("makeSnoozeWakeHarness")(function* (
   const dispatched = yield* Ref.make<ReadonlyArray<OrchestrationV2ServerCommand>>([]);
   const activityReads = yield* Ref.make(0);
   const activity = options.activity ?? activityBy("graham", "reviewer");
+  const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+    { name: "pull-request-snooze-wake-reactor" },
+    ProviderAdapterRegistry.layerFromAdapters([]),
+  ).pipe(Layer.provide(NodeCrypto.layerDigest), Layer.provide(SqlitePersistence.layerMemory));
+  const seededProjections = Layer.effect(
+    ProjectionStore.ProjectionStoreV2,
+    Effect.map(ProjectionStore.ProjectionStoreV2, (projections) =>
+      ProjectionStore.ProjectionStoreV2.of({
+        ...projections,
+        getThreadsWithPullRequests: () => Effect.succeed(threads),
+      }),
+    ),
+  ).pipe(Layer.provide(baseRuntime));
+  const recordingOrchestrator = Layer.effect(
+    Orchestrator.OrchestratorV2,
+    Effect.map(Orchestrator.OrchestratorV2, (orchestrator) =>
+      Orchestrator.OrchestratorV2.of({
+        ...orchestrator,
+        dispatch: (command) =>
+          Ref.update(dispatched, (all) => [...all, command]).pipe(
+            Effect.as({ sequence: 1, storedEvents: [] }),
+          ),
+      }),
+    ),
+  ).pipe(Layer.provide(baseRuntime));
   const dependencies = Layer.mergeAll(
-    Layer.mock(PullRequestService.PullRequestService)({
+    pullRequestServiceTestLayer({
       watchFingerprint: () => Effect.succeed({ status: "s", remarks: "r1" }),
       activity: () => Ref.update(activityReads, (count) => count + 1).pipe(Effect.as(activity)),
       viewerLogin: () => Effect.succeed(options.viewer === undefined ? "graham" : options.viewer),
     }),
-    Layer.mock(ProjectionStore.ProjectionStoreV2)({
-      getThreadsWithPullRequests: () => Effect.succeed(threads),
-    }),
-    Layer.mock(Orchestrator.OrchestratorV2)({
-      dispatch: (command) =>
-        Ref.update(dispatched, (all) => [...all, command]).pipe(
-          Effect.as({ sequence: 1, storedEvents: [] }),
-        ),
-    }),
+    seededProjections,
+    recordingOrchestrator,
     Layer.succeed(
       SecureRandom.SecureRandom,
       SecureRandom.make((size) => new Uint8Array(size).fill(1)),

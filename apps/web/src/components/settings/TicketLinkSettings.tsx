@@ -1,4 +1,5 @@
 import type { TicketLinkSettings as TicketLinkSettingsValue } from "@t3tools/contracts";
+import { type Msg, msg, useGT, useMessages } from "gt-react";
 import { useRef } from "react";
 
 import { Input } from "../ui/input";
@@ -14,8 +15,9 @@ import {
 interface TicketLinkField {
   readonly searchId: SettingsSearchItemId;
   readonly label: string;
+  readonly resetLabel: string;
   readonly description: string;
-  readonly placeholder: string;
+  readonly placeholder: string | Msg;
   readonly format: (settings: TicketLinkSettingsValue) => string;
   readonly patch: (text: string) => Partial<TicketLinkSettingsValue>;
 }
@@ -23,19 +25,23 @@ interface TicketLinkField {
 const FIELDS: ReadonlyArray<TicketLinkField> = [
   {
     searchId: "ticket-links-linear-workspace",
-    label: "Linear workspace",
-    description:
+    label: msg("Linear workspace"),
+    resetLabel: msg("Reset Linear workspace to default"),
+    description: msg(
       "The workspace in your Linear URLs, as in linear.app/acme/issue/NRX-412. Branch names link Linear issues only when this is set.",
-    placeholder: "acme",
+    ),
+    placeholder: msg({ context: "example Linear workspace slug" })`acme`,
     format: (settings) => settings.linearWorkspace,
     patch: (text) => ({ linearWorkspace: text }),
   },
   {
     searchId: "ticket-links-linear-teams",
-    label: "Linear team keys",
-    description:
+    label: msg("Linear team keys"),
+    resetLabel: msg("Reset Linear team keys to default"),
+    description: msg(
       "Comma-separated team keys, such as NRX, ENG. A branch like gthomas/nrx-412-retry links NRX-412 only when NRX is listed.",
-    placeholder: "NRX, ENG",
+    ),
+    placeholder: msg({ context: "example Linear team keys" })`NRX, ENG`,
     format: (settings) => settings.linearTeamKeys.join(", "),
     patch: (text) => ({
       linearTeamKeys: text
@@ -55,17 +61,19 @@ function TicketLinkFieldRow({ field }: { readonly field: TicketLinkField }) {
   const current = field.format(settings.ticketLinks);
   const scopeKey = targets.map((target) => target.environmentId).join(",");
   const setting = useSearchableSetting();
+  const gt = useGT();
+  const m = useMessages();
 
   return (
     <SettingsRow
       {...setting(field.searchId)}
-      description={field.description}
+      description={m(field.description)}
       serverScoped
       settingKeys={["ticketLinks"]}
       resetAction={
         mixed || current !== "" ? (
           <SettingResetButton
-            ariaLabel={`Reset ${field.label.toLowerCase()} to default`}
+            ariaLabel={m(field.resetLabel)}
             onClick={() => updateSettings({ ticketLinks: field.patch("") })}
           />
         ) : null
@@ -73,10 +81,12 @@ function TicketLinkFieldRow({ field }: { readonly field: TicketLinkField }) {
       control={
         <Input
           key={`${scopeKey}:${mixed}:${current}`}
-          aria-label={field.label}
+          aria-label={m(field.label)}
           autoCapitalize="none"
           spellCheck={false}
-          placeholder={mixed ? "Mixed" : field.placeholder}
+          placeholder={
+            mixed ? gt({ context: "values differ across targets" })`Mixed` : m(field.placeholder)
+          }
           defaultValue={mixed ? "" : current}
           onChange={() => {
             edited.current = true;

@@ -149,6 +149,7 @@ const supervise = (sidecar: Sidecar, env: NodeJS.ProcessEnv) =>
         `[dev-runner] sidecar ${sidecar.name} stopped, restarting: ${error.message}`,
       ),
     ),
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- supervisor: a sidecar restarts with capped backoff until the dev runner's scope closes
     Effect.retry(RESTART_BACKOFF),
   );
 

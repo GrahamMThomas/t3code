@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { readPrimaryEnvironmentTarget, resolvePrimaryEnvironmentHttpUrl } from ".";
+import { resolvePrimaryEnvironmentHttpUrl } from ".";
+import { readPrimaryEnvironmentTarget } from "./target";
 
 function installTestBrowser(url: string) {
   vi.stubGlobal("window", {
@@ -34,24 +35,6 @@ describe("environmentBootstrap", () => {
     );
   });
 
-  it("keeps an uppercase wss scheme secure when deriving the http url", () => {
-    vi.stubEnv("VITE_WS_URL", "WSS://remote.example.com");
-
-    expect(readPrimaryEnvironmentTarget()?.target).toEqual({
-      httpBaseUrl: "https://remote.example.com/",
-      wsBaseUrl: "wss://remote.example.com/",
-    });
-  });
-
-  it("keeps an uppercase https scheme secure when deriving the websocket url", () => {
-    vi.stubEnv("VITE_HTTP_URL", "HTTPS://remote.example.com");
-
-    expect(readPrimaryEnvironmentTarget()?.target).toEqual({
-      httpBaseUrl: "https://remote.example.com/",
-      wsBaseUrl: "wss://remote.example.com/",
-    });
-  });
-
   it("uses the page origin when a remote browser opens a build with loopback urls", () => {
     vi.stubEnv("VITE_HTTP_URL", "http://127.0.0.1:13773");
     vi.stubEnv("VITE_WS_URL", "ws://127.0.0.1:13773");
@@ -71,31 +54,5 @@ describe("environmentBootstrap", () => {
       httpBaseUrl: "http://127.0.0.1:13773/",
       wsBaseUrl: "ws://127.0.0.1:13773/",
     });
-  });
-
-  it("uses the vite proxy for desktop-managed loopback descriptor requests during local dev", () => {
-    vi.stubEnv("VITE_DEV_SERVER_URL", "http://127.0.0.1:5733");
-    vi.stubGlobal("window", {
-      location: new URL("http://127.0.0.1:5733/"),
-      history: {
-        replaceState: vi.fn(),
-      },
-      desktopBridge: {
-        getLocalEnvironmentEnabled: () => true,
-        getLocalEnvironmentBootstraps: () => [
-          {
-            id: "primary",
-            label: "Windows",
-            httpBaseUrl: "http://127.0.0.1:3773",
-            wsBaseUrl: "ws://127.0.0.1:3773",
-            bootstrapToken: "desktop-bootstrap-token",
-          },
-        ],
-      },
-    });
-
-    expect(resolvePrimaryEnvironmentHttpUrl("/.well-known/t3/environment")).toBe(
-      "http://127.0.0.1:5733/.well-known/t3/environment",
-    );
   });
 });

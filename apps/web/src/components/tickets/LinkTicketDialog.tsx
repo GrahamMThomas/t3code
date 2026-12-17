@@ -2,6 +2,7 @@ import { parseThreadTicketInput, type ScopedThreadRef } from "@t3tools/contracts
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { Atom } from "effect/reactivity";
+import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -47,6 +48,7 @@ function LinkTicketDialog({
   readonly threadRef: ScopedThreadRef;
   readonly onClose: () => void;
 }) {
+  const gt = useGT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -67,22 +69,24 @@ function LinkTicketDialog({
     setPending(false);
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      setSubmitError(error instanceof Error ? error.message : "Could not link the ticket.");
+      setSubmitError(error instanceof Error ? error.message : gt`Could not link the ticket.`);
       return;
     }
     onClose();
   };
 
   const validation =
-    dirty && ticket === null ? "Paste a Linear issue URL, or type a bd id like jax-145.1." : null;
+    dirty && ticket === null ? gt`Paste a Linear issue URL, or type a bd id like jax-145.1.` : null;
 
   return (
     <Dialog open onOpenChange={(next) => (pending || next ? undefined : onClose())}>
       <DialogPopup className="max-w-xl" initialFocus={inputRef}>
         <DialogHeader>
-          <DialogTitle>Link ticket</DialogTitle>
+          <DialogTitle>
+            <T>Link ticket</T>
+          </DialogTitle>
           <DialogDescription>
-            Show a Linear issue or bd ticket on this thread in the sidebar.
+            <T>Show a Linear issue or bd ticket on this thread in the sidebar.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -106,7 +110,7 @@ function LinkTicketDialog({
         </DialogPanel>
         <DialogFooter>
           <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={pending}>
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button
             type="button"
@@ -114,7 +118,7 @@ function LinkTicketDialog({
             onClick={() => void submit()}
             disabled={pending || ticket === null}
           >
-            {pending ? "Linking..." : "Link"}
+            {pending ? gt`Linking...` : gt({ context: "verb, links a ticket to the thread" })`Link`}
           </Button>
         </DialogFooter>
       </DialogPopup>

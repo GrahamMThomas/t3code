@@ -1,4 +1,5 @@
 import type { ScopedThreadRef, ThreadTicketLink } from "@t3tools/contracts";
+import { msg, useGT, useMessages } from "gt-react";
 import type { MouseEvent } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
@@ -8,10 +9,10 @@ import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 const SOURCE_LABEL: Record<ThreadTicketLink["source"], string> = {
-  agent: "Linked by the agent",
-  branch: "Linked from the branch name",
-  manual: "Linked by you",
-  message: "Linked from a pasted URL",
+  agent: msg("Linked by the agent"),
+  branch: msg("Linked from the branch name"),
+  manual: msg("Linked by you"),
+  message: msg("Linked from a pasted URL"),
 };
 
 export function threadTicketLabel(link: ThreadTicketLink): string {
@@ -31,6 +32,8 @@ export function ThreadTicketChips({
   readonly threadRef: ScopedThreadRef;
   readonly tickets: ReadonlyArray<ThreadTicketLink>;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const openLink = useOpenLink(threadRef);
   const open = (event: MouseEvent<HTMLElement>, url: string) => {
     event.preventDefault();
@@ -38,7 +41,7 @@ export function ThreadTicketChips({
     openLink(url, { event }).catch((error: unknown) => {
       toastManager.add({
         type: "error",
-        title: "Could not open the ticket",
+        title: gt`Could not open the ticket`,
         description: error instanceof Error ? error.message : String(error),
       });
     });
@@ -51,13 +54,13 @@ export function ThreadTicketChips({
           render={
             link.tracker === "linear" ? (
               <InlineButton
-                aria-label={`Open ${label} in Linear`}
+                aria-label={gt`Open ${{ label }} in Linear`}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => open(event, link.url)}
               />
             ) : (
               <InlineButton
-                aria-label={`Open bd ticket ${label}`}
+                aria-label={gt`Open bd ticket ${{ label }}`}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
                   event.preventDefault();
@@ -72,7 +75,7 @@ export function ThreadTicketChips({
             {label}
           </span>
         </TooltipTrigger>
-        <TooltipPopup side="top">{SOURCE_LABEL[link.source]}</TooltipPopup>
+        <TooltipPopup side="top">{m(SOURCE_LABEL[link.source])}</TooltipPopup>
       </Tooltip>
     );
   });

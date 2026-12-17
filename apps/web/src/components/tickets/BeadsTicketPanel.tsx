@@ -6,6 +6,7 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { T, useGT } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -40,6 +41,7 @@ export function BeadsTicketPanel({
   readonly threadRef: ScopedThreadRef;
   readonly ticketId: string;
 }) {
+  const gt = useGT();
   const query = useEnvironmentQuery(
     isBeadsTicketId(ticketId)
       ? threadEnvironment.readBeadsTicket({
@@ -62,14 +64,14 @@ export function BeadsTicketPanel({
               : null}
           </div>
           <h2 className="font-medium text-base">
-            {ticket?.title ?? (query.isPending ? "Loading…" : "")}
+            {ticket?.title ?? (query.isPending ? gt`Loading…` : "")}
           </h2>
         </div>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          aria-label="Refresh ticket"
+          aria-label={gt`Refresh ticket`}
           disabled={query.isPending}
           onClick={query.refresh}
         >
@@ -92,7 +94,9 @@ export function BeadsTicketPanel({
         : null}
       {ticket?.dependencies?.length ? (
         <section className="mt-4">
-          <h3 className="mb-1 font-medium text-muted-foreground text-xs">Dependencies</h3>
+          <h3 className="mb-1 font-medium text-muted-foreground text-xs">
+            <T>Dependencies</T>
+          </h3>
           <ul className="flex flex-col gap-1">
             {ticket.dependencies.map((dependency) => (
               <li key={dependency.id} className="flex min-w-0 items-baseline gap-2">

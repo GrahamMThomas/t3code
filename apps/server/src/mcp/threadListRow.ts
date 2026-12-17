@@ -1,4 +1,8 @@
-import type { OrchestrationV2ThreadShell, OrchestratorMcpThreadListItem } from "@t3tools/contracts";
+import {
+  orchestratorMcpThreadReadOnly,
+  type OrchestrationV2ThreadShell,
+  type OrchestratorMcpThreadListItem,
+} from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
 import * as DateTime from "effect/DateTime";
@@ -41,6 +45,7 @@ export function threadBackgroundWork(
     blockedOnThreadWait: thread.blockedOnThreadWait === true,
     pendingBackgroundTasks: (thread.pendingBackgroundTasks ?? []).map((task) => ({
       taskId: task.taskId,
+      ...(task.runId === undefined ? {} : { runId: task.runId }),
       kind: task.kind,
       ...(task.description === undefined ? {} : { description: task.description }),
       ...(task.awaited === undefined ? {} : { awaited: task.awaited }),
@@ -88,23 +93,19 @@ export function threadPullRequests(
 
 // Awaited background work keeps a thread live after its turn ends, as auto-settle and the sidebar treat it.
 export function threadStatus(
-  activeStatus: OrchestratorMcpThreadListItem["status"] | null | undefined,
-  settledStatus: OrchestratorMcpThreadListItem["status"],
-  pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"],
-) {
-  if (activeStatus != null) return activeStatus;
-  if (settledStatus === "failed") return settledStatus;
-  return backgroundWorkHoldsCompletion(pendingBackgroundTasks ?? []) ? "waiting" : settledStatus;
+  shell: OrchestrationV2ThreadShell,
+): OrchestratorMcpThreadListItem["status"] {
+  if (shell.activityRunStatus != null) return shell.activityRunStatus;
+  if (shell.status === "failed") return shell.status;
+  return backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? [])
+    ? "waiting"
+    : shell.status;
 }
 
 export const LIVE_LISTED_THREAD_STATUSES: ReadonlySet<OrchestratorMcpThreadListItem["status"]> =
   new Set(["queued", "preparing", "starting", "running", "waiting"]);
 
-export function listedThreadStatus(shell: OrchestrationV2ThreadShell) {
-  return threadStatus(shell.activityRunStatus, shell.status, shell.pendingBackgroundTasks);
-}
-
-/** The `t3_thread_list` row for a shell, without the caller-specific `link`. */
+/** The `t3_thread_list` row for a shell, without the caller-specific `link` and `group`. */
 export function threadListRow(
   shell: OrchestrationV2ThreadShell,
   nowMs: number,
@@ -115,7 +116,7 @@ export function threadListRow(
     title: shell.title,
     createdBy: shell.createdBy,
     creationSource: shell.creationSource,
-    status: listedThreadStatus(shell),
+    status: threadStatus(shell),
     latestRunId: shell.latestRunId,
     providerInstanceId: shell.modelSelection.instanceId,
     model: shell.modelSelection.model,
@@ -127,8 +128,10 @@ export function threadListRow(
     ...threadSnooze(shell, nowMs),
     pinned: shell.pinnedAt != null,
     ...threadBackgroundWork(shell),
+    waitingForInput: shell.pendingRuntimeRequest !== null,
     parentThreadId: shell.lineage.parentThreadId,
     relationshipToParent: shell.lineage.relationshipToParent,
+    ...orchestratorMcpThreadReadOnly(shell),
     ...(shell.delegatedFrom == null ? {} : { delegatedFrom: shell.delegatedFrom }),
     itemCount: shell.visibleItemCount,
     createdAt: DateTime.formatIso(shell.createdAt),

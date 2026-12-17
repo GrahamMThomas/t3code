@@ -45,6 +45,7 @@ export function identicon(callsign: string): Identicon {
     pixels,
     primary: `hsl(${hue} 85% 62%)`,
     secondary: `hsl(${(hue + HUE_OFFSET) % 360} 80% 55%)`,
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- a CSS color, not copy
     text: `hsl(${hue} 85% 72%)`,
   };
 }

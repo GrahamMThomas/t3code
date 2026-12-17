@@ -1,12 +1,10 @@
-import type { ThreadPullRequestLink } from "@t3tools/contracts";
+import { resolveThreadPullRequestBadge } from "@t3tools/client-runtime/thread-pull-requests";
+import { EnvironmentId, type ThreadPullRequestLink } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";
 import { InlineButton } from "./ui/button";
-import {
-  resolveThreadPullRequestBadge,
-  ThreadPullRequestBadgeControl,
-} from "./ThreadStatusIndicators";
+import { ThreadPullRequestBadgeControl } from "./ThreadStatusIndicators";
 
 function link(number: number, state: "open" | "merged"): ThreadPullRequestLink {
   return {
@@ -36,6 +34,8 @@ it("shows the one open PR's number as a link beside a count that opens the list"
     <ThreadPullRequestBadgeControl
       render={<InlineButton />}
       badge={resolveThreadPullRequestBadge(pullRequests)}
+      environmentId={EnvironmentId.make("environment-1")}
+      projectId={null}
       pullRequests={pullRequests}
       number={13152}
       url="https://github.com/example/repo/pull/13152"

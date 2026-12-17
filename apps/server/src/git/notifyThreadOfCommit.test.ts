@@ -9,10 +9,11 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import {
   type PullRequestTestThread,
   v2PullRequestThread,
-} from "../orchestration-v2/testkit/pullRequestFixtures.ts";
+} from "../../testkit/PullRequestFixtures.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { commitNoticeText, notifyThreadOfCommit } from "./notifyThreadOfCommit.ts";
 
@@ -87,22 +88,33 @@ describe("commitNoticeText", () => {
   });
 });
 
-describe("notifyThreadOfCommit", () => {
+const layerBase = McpToolkitSupport.makeMcpTestBaseLayer({
+  prefix: "t3-commit-notice-test-",
+  name: "commit-notice-test",
+});
+
+it.layer(layerBase)("notifyThreadOfCommit", (it) => {
   const notify = (result: NoticeResult) => {
     const sent: Array<ThreadManagementService.ThreadManagementSendInput> = [];
-    const layer = Layer.mock(ThreadManagementService.ThreadManagementService)({
-      getThreadShell: () => Effect.succeed(v2PullRequestThread(thread)),
-      // Failing after recording also proves the notice never fails the git action.
-      sendToThread: (input) => {
-        sent.push(input);
-        return Effect.fail(
-          new ThreadManagementService.ThreadManagementNoSteerableRunError({
-            threadId: input.threadId,
-            mode: "steer",
-          }),
-        );
-      },
-    });
+    const layer = Layer.effect(
+      ThreadManagementService.ThreadManagementService,
+      Effect.map(ThreadManagementService.ThreadManagementService, (real) =>
+        ThreadManagementService.ThreadManagementService.of({
+          ...real,
+          getThreadShell: () => Effect.succeed(v2PullRequestThread(thread)),
+          // Failing after recording also proves the notice never fails the git action.
+          sendToThread: (input) => {
+            sent.push(input);
+            return Effect.fail(
+              new ThreadManagementService.ThreadManagementNoSteerableRunError({
+                threadId: input.threadId,
+                mode: "steer",
+              }),
+            );
+          },
+        }),
+      ),
+    );
     return notifyThreadOfCommit({
       threadId: THREAD_ID,
       result,

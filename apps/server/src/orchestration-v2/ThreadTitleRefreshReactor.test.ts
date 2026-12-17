@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
+  CommandId,
   MessageId,
   ProjectId,
   ProviderInstanceId,
@@ -62,7 +63,7 @@ describe("titleRefreshCommand", () => {
   it("regenerates the title once the first run completes", () => {
     assert.deepStrictEqual(titleRefreshCommand(run, thread), {
       type: "thread.metadata.update",
-      commandId: "server:title-refresh:run:title-refresh",
+      commandId: CommandId.make("server:title-refresh:run:title-refresh"),
       threadId,
       regenerateTitle: true,
     });

@@ -1,4 +1,4 @@
-import { msg, useMessages } from "gt-react";
+import { type Msg, msg, useMessages } from "gt-react";
 import {
   CircleCheckIcon,
   CircleXIcon,
@@ -29,22 +29,21 @@ const WAKE_KIND_STYLE: Record<WakeKind, { readonly icon: LucideIcon; readonly cl
     approved: { icon: CircleCheckIcon, className: "text-emerald-600 dark:text-emerald-400" },
   };
 
-const WAKE_KIND_LABEL: Record<Exclude<WakeKind, "fire">, string> = {
-  integrate: msg("Integrate", { $context: "thread status: every handed-off thread settled" }),
-  ci: msg("CI failed"),
-  conflict: msg("Conflict", { $context: "thread status: pull request has merge conflicts" }),
-  changes: msg("Changes requested"),
-  review: msg("Reviewed", { $context: "thread status: pull request got a review" }),
-  comment: msg("Comment", { $context: "thread status: pull request got a comment" }),
-  approved: msg("Approved", { $context: "thread status: pull request approved" }),
+const WAKE_KIND_LABEL: Record<Exclude<WakeKind, "fire">, string | Msg> = {
+  integrate: msg({ context: "thread status: every handed-off thread settled" })`Integrate`,
+  ci: msg`CI failed`,
+  conflict: msg({ context: "thread status: pull request has merge conflicts" })`Conflict`,
+  changes: msg`Changes requested`,
+  review: msg({ context: "thread status: pull request got a review" })`Reviewed`,
+  comment: msg({ context: "thread status: pull request got a comment" })`Comment`,
+  approved: msg({ context: "thread status: pull request approved" })`Approved`,
 };
 
-function wakeReasonMessage(reason: WakeReason): string {
+function wakeReasonMessage(reason: WakeReason): string | Msg {
   return reason.kind === "fire"
-    ? msg("Fire {ticket}", {
-        $context: "thread status: a ticket is ready to hand off",
-        ticket: reason.ticket,
-      })
+    ? msg({
+        context: "thread status: a ticket is ready to hand off",
+      })`Fire ${{ ticket: reason.ticket }}`
     : WAKE_KIND_LABEL[reason.kind];
 }
 
