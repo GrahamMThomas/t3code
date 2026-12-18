@@ -1,13 +1,23 @@
-/* The hills sit at z-index -1 inside this stacking context: above the sky, below every row. */
+/*
+ * The hills sit at z-index -1 inside this stacking context: above the sky, below every row.
+ * Pigments come from the active theme's stage-art palette, which already switches per appearance.
+ */
 [data-sidebar-waves-root] {
-  --sidebar-waves-sky: #fff6f1;
-  --sidebar-waves-1: #ffc9bd;
-  --sidebar-waves-2: #ffb8b0;
-  --sidebar-waves-3: #fba7ae;
-  --sidebar-waves-4: #f496aa;
-  --sidebar-waves-5: #ec85a5;
-  --sidebar-waves-6: #e2729c;
-  --sidebar-waves-foreground: #24040f;
+  --sidebar-waves-pigment-1: var(--stage-art-top);
+  --sidebar-waves-pigment-2: color-mix(in oklch, var(--stage-art-top), var(--stage-art-tertiary));
+  --sidebar-waves-pigment-3: var(--stage-art-tertiary);
+  --sidebar-waves-pigment-4: color-mix(in oklch, var(--stage-art-tertiary), var(--stage-art-mid));
+  --sidebar-waves-pigment-5: var(--stage-art-mid);
+  --sidebar-waves-pigment-6: color-mix(in oklch, var(--stage-art-mid) 70%, var(--stage-art-bottom));
+  /* Light mode washes the pigments toward white so dark row text stays readable. */
+  --sidebar-waves-sky: color-mix(in oklch, var(--stage-art-highlight) 35%, white);
+  --sidebar-waves-1: color-mix(in oklch, var(--sidebar-waves-pigment-1) 55%, white);
+  --sidebar-waves-2: color-mix(in oklch, var(--sidebar-waves-pigment-2) 55%, white);
+  --sidebar-waves-3: color-mix(in oklch, var(--sidebar-waves-pigment-3) 55%, white);
+  --sidebar-waves-4: color-mix(in oklch, var(--sidebar-waves-pigment-4) 55%, white);
+  --sidebar-waves-5: color-mix(in oklch, var(--sidebar-waves-pigment-5) 55%, white);
+  --sidebar-waves-6: color-mix(in oklch, var(--sidebar-waves-pigment-6) 55%, white);
+  --sidebar-waves-foreground: oklch(0.2 0.04 0);
   --sidebar-waves-text-shadow: 0 1px 1px rgb(255 255 255 / 0.55);
   --sidebar: var(--sidebar-waves-sky);
   position: relative;
@@ -15,13 +25,13 @@
 }
 
 .dark [data-sidebar-waves-root] {
-  --sidebar-waves-sky: #00121f;
-  --sidebar-waves-1: #f8746a;
-  --sidebar-waves-2: #ef5d68;
-  --sidebar-waves-3: #e24b65;
-  --sidebar-waves-4: #d43464;
-  --sidebar-waves-5: #c41e63;
-  --sidebar-waves-6: #a3145a;
+  --sidebar-waves-sky: var(--stage-night-bottom);
+  --sidebar-waves-1: var(--sidebar-waves-pigment-1);
+  --sidebar-waves-2: var(--sidebar-waves-pigment-2);
+  --sidebar-waves-3: var(--sidebar-waves-pigment-3);
+  --sidebar-waves-4: var(--sidebar-waves-pigment-4);
+  --sidebar-waves-5: var(--sidebar-waves-pigment-5);
+  --sidebar-waves-6: var(--sidebar-waves-pigment-6);
   --sidebar-waves-foreground: #ffffff;
   --sidebar-waves-text-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 0 1px rgb(0 0 0 / 0.5);
 }
