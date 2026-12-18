@@ -84,6 +84,9 @@ import * as DesktopWindow from "./window/DesktopWindow.ts";
 import * as DesktopWslBackend from "./wsl/DesktopWslBackend.ts";
 import * as DesktopWslEnvironment from "./wsl/DesktopWslEnvironment.ts";
 import * as DesktopWslServerTree from "./wsl/DesktopWslServerTree.ts";
+import { ignoreReducedMotion } from "./mods/ignoreReducedMotion.ts";
+
+ignoreReducedMotion();
 
 if (process.argv.includes("--version")) {
   try {
