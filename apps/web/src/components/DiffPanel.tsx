@@ -332,6 +332,7 @@ export default function DiffPanel({
           environmentId: threadRef.environmentId,
           projectId: serverThreadWorkspace.projectId,
           worktreePath: serverThreadWorkspace.worktreePath,
+          workingCheckoutPath: serverThreadWorkspace.workingCheckoutPath,
         }
       : draftThread;
   const panelThreadRef =

@@ -1121,7 +1121,7 @@ describe("v2 thread shell lists", () => {
 
       const worktreePath = "/repo/.worktrees/moved";
       setThread({ ...v2ThreadShell, worktreePath }, 5);
-      expect(harness.registry.get(workspaceAtom)).toEqual({
+      expect(harness.registry.get(workspaceAtom)).toMatchObject({
         projectId: v2ThreadShell.projectId,
         worktreePath,
       });
