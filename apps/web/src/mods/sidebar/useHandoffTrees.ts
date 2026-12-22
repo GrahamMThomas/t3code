@@ -3,6 +3,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import { useState } from "react";
 
+import type { SidebarListItem } from "~/components/Sidebar.logic";
+
 import { layoutHandoffTrees, nestHandoffTrees, type SidebarTreeRole } from "./threadTree";
 
 type ThreadList = readonly EnvironmentThreadShell[];
@@ -13,12 +15,13 @@ interface SidebarPartitionLists {
   readonly workingThreads: ThreadList;
   readonly snoozedThreads: ThreadList;
   readonly settledThreads: ThreadList;
-  readonly draggableThreadKeys: ReadonlySet<string>;
 }
 
 /** Spread over the partition: section lists with tree children nested under their parent. */
 export interface HandoffTreeOverrides extends SidebarPartitionLists {
   readonly treeRoleByKey: ReadonlyMap<string, SidebarTreeRole>;
+  /** The list a drop is planned against: tree children hold no place in the order. */
+  readonly dropTargetItems: (items: readonly SidebarListItem[]) => readonly SidebarListItem[];
   readonly withTreeChildren: (list: ThreadList) => ThreadList;
   readonly toggleTreeFold: (parentKey: string) => void;
 }
@@ -62,11 +65,11 @@ export function useHandoffTrees(
       workingThreads: sections.working,
       snoozedThreads: sections.snoozed,
       settledThreads: sections.settled,
-      // Dragging a row into or out of a tree is not supported.
-      draggableThreadKeys: new Set(
-        [...partition.draggableThreadKeys].filter((key) => !layout.roleByKey.has(key)),
-      ),
       treeRoleByKey: layout.roleByKey,
+      dropTargetItems: (items) =>
+        items.filter(
+          (item) => item.kind !== "thread" || layout.roleByKey.get(item.key)?.kind !== "child",
+        ),
       withTreeChildren: (list) =>
         list.flatMap((thread) => [
           thread,
