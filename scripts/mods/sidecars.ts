@@ -19,18 +19,30 @@ interface Sidecar {
   readonly args: ReadonlyArray<string>;
   /** Files the sidecar cannot start without, besides its script. */
   readonly requires: ReadonlyArray<string>;
+  /** Programs the sidecar runs, besides its command, that must be on PATH. */
+  readonly requiresCommands: ReadonlyArray<string>;
 }
 
-// Lab mode subscribes to the lab event bus; the Docker Forgejo posts webhooks instead.
-const harbordSecrets = (env: NodeJS.ProcessEnv): ReadonlyArray<string> =>
+interface HarbordNeeds {
+  /** Relative to the home folder, or absolute. */
+  readonly files: ReadonlyArray<string>;
+  readonly commands: ReadonlyArray<string>;
+}
+
+// Lab mode reads its secrets from system-bootstrap's SOPS file; the Docker Forgejo posts webhooks instead.
+const harbordNeeds = (env: NodeJS.ProcessEnv): HarbordNeeds =>
   env.LOCAL_REVIEW_FORGEJO === "lab"
-    ? [".ssh/forgejo-lab-agent-token", ".ssh/mqtt-harbord-password"]
-    : [".ssh/forgejo-webhook-secret"];
+    ? {
+        files: [env.SOPS_AGE_KEY_FILE ?? ".ssh/sops_age_gkeys.txt"],
+        commands: ["sops"],
+      }
+    : { files: [".ssh/forgejo-webhook-secret"], commands: [] };
 
 const sidecars = Effect.fn("Sidecars.sidecars")(function* (env: NodeJS.ProcessEnv) {
   const path = yield* Path.Path;
   const bootstrap = path.join(NodeOS.homedir(), "repos/system-bootstrap");
   const harbordProject = path.join(bootstrap, "agentic_workflow/harbord");
+  const needs = harbordNeeds(env);
   // harbord is a uv project: `uv run` installs its libraries before it starts.
   const harbord: Sidecar = {
     name: "harbord",
@@ -38,7 +50,8 @@ const sidecars = Effect.fn("Sidecars.sidecars")(function* (env: NodeJS.ProcessEn
     commandArgs: ["run", "--project", harbordProject],
     script: path.join(harbordProject, "harbord.py"),
     args: [],
-    requires: harbordSecrets(env).map((file) => path.join(NodeOS.homedir(), file)),
+    requires: needs.files.map((file) => path.resolve(NodeOS.homedir(), file)),
+    requiresCommands: needs.commands,
   };
   const t3Sync: Sidecar = {
     name: "t3-sync",
@@ -47,6 +60,7 @@ const sidecars = Effect.fn("Sidecars.sidecars")(function* (env: NodeJS.ProcessEn
     script: path.join(bootstrap, "t3/sync.py"),
     args: ["watch"],
     requires: [],
+    requiresCommands: [],
   };
   return [harbord, t3Sync];
 });
@@ -89,9 +103,10 @@ const installedSidecars = Effect.fn("Sidecars.installedSidecars")(function* (
   const list = yield* sidecars(env);
   return yield* Effect.filter(list, (sidecar) =>
     Effect.gen(function* () {
-      if (!(yield* commandOnPath(sidecar.command, env))) {
+      for (const command of [sidecar.command, ...sidecar.requiresCommands]) {
+        if (yield* commandOnPath(command, env)) continue;
         yield* Effect.logInfo(
-          `[dev-runner] sidecar ${sidecar.name} skipped: ${sidecar.command} is not on PATH`,
+          `[dev-runner] sidecar ${sidecar.name} skipped: ${command} is not on PATH`,
         );
         return false;
       }
