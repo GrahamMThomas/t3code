@@ -94,14 +94,14 @@ const layerBase = McpToolkitSupport.makeMcpTestBaseLayer({
 });
 
 it.layer(layerBase)("notifyThreadOfCommit", (it) => {
-  const notify = (result: NoticeResult) => {
+  const notify = (result: NoticeResult, target: PullRequestTestThread = thread) => {
     const sent: Array<ThreadManagementService.ThreadManagementSendInput> = [];
     const layer = Layer.effect(
       ThreadManagementService.ThreadManagementService,
       Effect.map(ThreadManagementService.ThreadManagementService, (real) =>
         ThreadManagementService.ThreadManagementService.of({
           ...real,
-          getThreadShell: () => Effect.succeed(v2PullRequestThread(thread)),
+          getThreadShell: () => Effect.succeed(v2PullRequestThread(target)),
           // Failing after recording also proves the notice never fails the git action.
           sendToThread: (input) => {
             sent.push(input);
@@ -145,6 +145,16 @@ it.layer(layerBase)("notifyThreadOfCommit", (it) => {
         commit: { status: "skipped_no_changes" },
         push: pushed,
       });
+      expect(sent).toHaveLength(0);
+    }),
+  );
+
+  it.effect("sends nothing to a thread the user settled", () =>
+    Effect.gen(function* () {
+      const sent = yield* notify(
+        { branch: noBranch, commit: committed, push: pushed },
+        { ...thread, settledOverride: "settled", settledAt: "2026-08-21T00:00:00.000Z" },
+      );
       expect(sent).toHaveLength(0);
     }),
   );

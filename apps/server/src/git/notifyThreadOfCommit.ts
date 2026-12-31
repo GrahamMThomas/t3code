@@ -48,7 +48,8 @@ export const notifyThreadOfCommit: <E>(input: {
     if (text === null) return;
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const thread = yield* threads.getThreadShell(input.threadId);
-    if (thread === null) return;
+    // Read after the commit and push, so a thread settled while they ran stays settled.
+    if (thread === null || thread.settledOverride === "settled") return;
     const commandId = yield* input.commandId;
     yield* threads.sendToThread({
       projectId: thread.projectId,
