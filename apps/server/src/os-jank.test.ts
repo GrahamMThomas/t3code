@@ -114,6 +114,29 @@ it.effect("replaces a Path-spelled Windows PATH instead of adding a second key",
   }),
 );
 
+it.effect("hides the package runner's executables from agents, however the server starts", () =>
+  Effect.gen(function* () {
+    const bins = "C:\\t3code\\apps\\desktop\\node_modules\\.bin;C:\\t3code/node_modules/.bin";
+    const cases = [
+      { shellEnvironmentPrepared: true, expected: "C:\\Windows;C:\\Links" },
+      { shellEnvironmentPrepared: false, expected: "C:\\Tools;C:\\Windows;C:\\Links" },
+    ];
+
+    for (const { shellEnvironmentPrepared, expected } of cases) {
+      const env: NodeJS.ProcessEnv = { Path: `${bins};C:\\Windows;C:\\Links` };
+
+      yield* fixPath({ shellEnvironmentPrepared }).pipe(
+        Effect.provideService(HostProcess.Platform, "win32"),
+        Effect.provideService(HostProcess.Environment, env),
+        Effect.provideService(WindowsShellEnvironment, () => Effect.succeed({ PATH: "C:\\Tools" })),
+        Effect.provideService(CommandAvailability, () => Effect.succeed(true)),
+      );
+
+      assert.deepEqual(env, { PATH: expected }, `prepared by desktop: ${shellEnvironmentPrepared}`);
+    }
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect("adds a directory an installer wrote to the registry after launch", () =>
   Effect.gen(function* () {
     const env: NodeJS.ProcessEnv = { Path: "C:\\Tools;C:\\Windows" };

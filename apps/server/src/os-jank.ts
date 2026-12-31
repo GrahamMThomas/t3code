@@ -173,11 +173,27 @@ function hydratePosixHome(
   }
 }
 
+// `pnpm dev` and npx put their own package's executables first on PATH, where agents would run
+// them in place of the user's tools. A Windows install shared with WSL even holds Linux binaries.
+function dropPackageRunnerDirs(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): void {
+  const inherited = env.PATH ?? env.Path ?? env.path;
+  if (!inherited) return;
+  const delimiter = platform === "win32" ? ";" : ":";
+  const entries = inherited.split(delimiter);
+  const kept = entries.filter(
+    (entry) => !/[\\/]node_modules[\\/]\.bin[\\/]?"?$/i.test(entry.trim()),
+  );
+  if (kept.length === entries.length) return;
+  if (platform === "win32") setWindowsPath(env, kept.join(delimiter));
+  else env.PATH = kept.join(delimiter);
+}
+
 export const fixPath = Effect.fn("fixPath")(function* (options?: {
   readonly shellEnvironmentPrepared?: boolean | undefined;
 }): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
+  dropPackageRunnerDirs(env, platform);
 
   if (platform === "win32") {
     // Desktop already populated the child env; repeating PowerShell probes costs seconds.
