@@ -161,7 +161,6 @@ import {
 } from "./SidebarThreadHostPressure";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { modSidebar } from "~/mods/sidebar/config";
-import { ThreadCallsignSlot } from "~/mods/sidebar/ThreadCallsignBadge";
 import { type SidebarTreeTrunk, TREE_CHILD_INSET_CLASS } from "~/mods/sidebar/ThreadTreeConnector";
 import type { SidebarTreeRole } from "~/mods/sidebar/threadTree";
 import {
@@ -2226,13 +2225,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
-        <ThreadCallsignSlot threadId={thread.id} treeChild={treeChild} />
         {/* Set through a class, not an inline height: without app CSS (browser tests), the
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
           className={cn(
-            "relative z-10 pe-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
-            treeChild ? "ps-20" : "ps-14",
+            "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            treeChild && TREE_CHILD_INSET_CLASS[props.treeTrunk],
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}

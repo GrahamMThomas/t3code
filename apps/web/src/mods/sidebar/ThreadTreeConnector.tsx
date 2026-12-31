@@ -6,23 +6,24 @@ import { cn } from "~/lib/utils";
 
 import type { SidebarTreeRole } from "./threadTree";
 
-/** The parent row's shape: a card with a callsign avatar, or a one-line row with a favicon. */
+/** The parent row's shape: a card, or a one-line row with a favicon. */
 export type SidebarTreeTrunk = "card" | "line";
 
-// The trunk runs through the centre of the parent's avatar.
-const TRUNK_CLASS: Record<SidebarTreeTrunk, string> = { card: "start-7", line: "start-4.5" };
+// The trunk drops from a card's fold chevron, or from the centre of a one-liner's favicon.
+const TRUNK_CLASS: Record<SidebarTreeTrunk, string> = { card: "start-1.5", line: "start-4.5" };
 const DROP_TOP_CLASS: Record<SidebarTreeTrunk, string> = {
-  card: "top-[calc(50%+1.25rem)]",
+  card: "top-5",
   line: "top-[calc(50%+0.625rem)]",
 };
+const ELBOW_CLASS: Record<SidebarTreeTrunk, string> = { card: "w-3", line: "w-2.5" };
 
-/** Start padding that moves a child row's avatar past its elbow. */
+/** Start padding that moves a child row's content past its elbow. */
 export const TREE_CHILD_INSET_CLASS: Record<SidebarTreeTrunk, string> = {
-  card: "ps-10",
+  card: "ps-6",
   line: "ps-8",
 };
 
-/** Elbow lines from the parent's avatar to each child, plus the parent's fold chevron. */
+/** Elbow lines from the parent to each child, plus the parent's fold chevron. */
 export function ThreadTreeConnector(props: {
   readonly role: SidebarTreeRole;
   readonly trunk: SidebarTreeTrunk;
@@ -45,13 +46,7 @@ export function ThreadTreeConnector(props: {
         />
         <span
           aria-hidden
-          className={cn(
-            line,
-            TRUNK_CLASS[props.trunk],
-            "top-1/2 h-px",
-            // A full child row's avatar sits further in than a one-liner's favicon.
-            props.role.open && props.trunk === "card" ? "w-5" : "w-2.5",
-          )}
+          className={cn(line, TRUNK_CLASS[props.trunk], "top-1/2 h-px", ELBOW_CLASS[props.trunk])}
         />
         {props.role.needsYou ? (
           <span
