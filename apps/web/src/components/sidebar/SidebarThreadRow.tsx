@@ -161,7 +161,11 @@ import {
 } from "./SidebarThreadHostPressure";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { modSidebar } from "~/mods/sidebar/config";
-import { type SidebarTreeTrunk, TREE_CHILD_INSET_CLASS } from "~/mods/sidebar/ThreadTreeConnector";
+import {
+  CARD_INSET_CLASS,
+  type SidebarTreeTrunk,
+  TREE_CHILD_INSET_CLASS,
+} from "~/mods/sidebar/ThreadTreeConnector";
 import type { SidebarTreeRole } from "~/mods/sidebar/threadTree";
 import {
   threadRowModStatus,
@@ -2230,7 +2234,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <div
           className={cn(
             "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
-            treeChild && TREE_CHILD_INSET_CLASS[props.treeTrunk],
+            treeChild ? TREE_CHILD_INSET_CLASS[props.treeTrunk] : CARD_INSET_CLASS,
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}

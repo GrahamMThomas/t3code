@@ -10,16 +10,19 @@ import type { SidebarTreeRole } from "./threadTree";
 export type SidebarTreeTrunk = "card" | "line";
 
 // The trunk drops from a card's fold chevron, or from the centre of a one-liner's favicon.
-const TRUNK_CLASS: Record<SidebarTreeTrunk, string> = { card: "start-1.5", line: "start-4.5" };
+const TRUNK_CLASS: Record<SidebarTreeTrunk, string> = { card: "start-2", line: "start-4.5" };
 const DROP_TOP_CLASS: Record<SidebarTreeTrunk, string> = {
-  card: "top-5",
+  card: "top-7",
   line: "top-[calc(50%+0.625rem)]",
 };
-const ELBOW_CLASS: Record<SidebarTreeTrunk, string> = { card: "w-3", line: "w-2.5" };
+const ELBOW_CLASS: Record<SidebarTreeTrunk, string> = { card: "w-5", line: "w-2.5" };
+
+/** Start padding of every card, in a tree or not, so titles line up beside the tree's gutter. */
+export const CARD_INSET_CLASS = "ps-5";
 
 /** Start padding that moves a child row's content past its elbow. */
 export const TREE_CHILD_INSET_CLASS: Record<SidebarTreeTrunk, string> = {
-  card: "ps-6",
+  card: "ps-9",
   line: "ps-8",
 };
 
@@ -78,8 +81,8 @@ export function ThreadTreeConnector(props: {
         aria-expanded={!folded}
         aria-label={folded ? gt`Show handed-off threads` : gt`Hide handed-off threads`}
         className={cn(
-          "absolute start-0 z-20 inline-flex cursor-pointer items-center rounded-sm text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          props.trunk === "card" ? "top-1.5" : "inset-y-0",
+          "absolute z-20 inline-flex cursor-pointer items-center rounded-sm text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          props.trunk === "card" ? "start-0.5 top-3.5" : "start-0 inset-y-0",
         )}
         onPointerDown={stop}
         onClick={(event) => {
