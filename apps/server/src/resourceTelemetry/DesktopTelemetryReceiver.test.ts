@@ -114,7 +114,7 @@ describe("DesktopTelemetryReceiver", () => {
           type: "shellEnvironment",
           platform,
           discovered,
-          environment: { PATH: "/fresh/bin", JAVA_HOME: null },
+          environment: { PATH: "/t3code/node_modules/.bin:/fresh/bin", JAVA_HOME: null },
         });
         expect(environment).toEqual({
           PATH: applied ? "/fresh/bin" : "/old/bin",

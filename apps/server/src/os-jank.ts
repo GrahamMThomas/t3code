@@ -175,7 +175,7 @@ function hydratePosixHome(
 
 // `pnpm dev` and npx put their own package's executables first on PATH, where agents would run
 // them in place of the user's tools. A Windows install shared with WSL even holds Linux binaries.
-function dropPackageRunnerDirs(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): void {
+export function dropPackageRunnerDirs(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): void {
   const inherited = env.PATH ?? env.Path ?? env.path;
   if (!inherited) return;
   const delimiter = platform === "win32" ? ";" : ":";
