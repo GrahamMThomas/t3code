@@ -1395,7 +1395,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (rowMods.wakeStatusLabel ?? topStatus?.label ?? null),
+    statusLabel: pendingSync ? gt`Pending` : (rowMods.statusLabel ?? topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });

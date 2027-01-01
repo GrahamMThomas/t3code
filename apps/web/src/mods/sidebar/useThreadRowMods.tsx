@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 import { ThreadTicketChips } from "~/components/tickets/ThreadTicketChips";
 
+import { type GpuPlace, gpuPlace } from "./gpuPlace";
+import { ThreadGpuPlaceLabel, useGpuPlaceLabel } from "./ThreadGpuPlaceLabel";
 import {
   type SidebarTreeTrunk,
   ThreadTreeConnector,
@@ -15,8 +17,10 @@ import { topWakeReason, type WakeReason } from "./wakeReason";
 
 export interface ThreadRowMods {
   readonly wakeReason: WakeReason | null;
-  /** The status text read aloud for a woken thread, or null to keep the row's own. */
-  readonly wakeStatusLabel: string | null;
+  /** The thread's place in the graphics card's line; a wake reason outranks it. */
+  readonly gpuPlace: GpuPlace | null;
+  /** The status text read aloud for a mod's status, or null to keep the row's own. */
+  readonly statusLabel: string | null;
   readonly treeChild: boolean;
   /** A sleeping parent shows how many of its handed-off threads are still open. */
   readonly treeOpenCount: number | null;
@@ -33,15 +37,18 @@ export function useThreadRowMods(input: {
   readonly onToggleTreeFold: (parentKey: string) => void;
 }): ThreadRowMods {
   const wakeReasonLabel = useWakeReasonLabel();
+  const gpuPlaceLabel = useGpuPlaceLabel();
   const { status, treeRole } = input;
-  // A question the user must answer outranks why harbord woke the thread.
-  const wakeReason =
-    status === "approval" || status === "input" || status === "request"
-      ? null
-      : topWakeReason(input.tags);
+  // A question the user must answer outranks every tag.
+  const tags =
+    status === "approval" || status === "input" || status === "request" ? undefined : input.tags;
+  const wakeReason = topWakeReason(tags);
+  const gpu = wakeReason === null ? gpuPlace(tags) : null;
   return {
     wakeReason,
-    wakeStatusLabel: wakeReason === null ? null : wakeReasonLabel(wakeReason),
+    gpuPlace: gpu,
+    statusLabel:
+      wakeReason !== null ? wakeReasonLabel(wakeReason) : gpu !== null ? gpuPlaceLabel(gpu) : null,
     treeChild: treeRole?.kind === "child",
     treeOpenCount:
       treeRole?.kind === "parent" && treeRole.openCount > 0 && !input.hasTopStatus
@@ -59,11 +66,12 @@ export function useThreadRowMods(input: {
   };
 }
 
-/** The row status slot's wake reason or open-children count, or null to fall through. */
+/** The row status slot's wake reason, GPU place or open-children count, or null to fall through. */
 export function threadRowModStatus(mods: ThreadRowMods): ReactNode {
   if (mods.wakeReason !== null) {
     return <ThreadWakeReasonLabel reason={mods.wakeReason} iconClassName="size-3.5" />;
   }
+  if (mods.gpuPlace !== null) return <ThreadGpuPlaceLabel place={mods.gpuPlace} />;
   if (mods.treeOpenCount !== null) {
     return <ThreadTreeOpenCount count={mods.treeOpenCount} iconClassName="size-3.5" />;
   }
@@ -76,6 +84,9 @@ export function threadRowModTimeStatus(mods: ThreadRowMods, isWoke: boolean): Re
     return (
       <ThreadWakeReasonLabel reason={mods.wakeReason} className="text-xs" iconClassName="size-3" />
     );
+  }
+  if (mods.gpuPlace !== null) {
+    return <ThreadGpuPlaceLabel place={mods.gpuPlace} className="text-xs" />;
   }
   if (mods.treeOpenCount !== null && !isWoke) {
     return (

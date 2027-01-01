@@ -14,7 +14,10 @@ export const threadTagCommand = Command.make("tag", {
   ...projectLocationFlags,
   thread: Argument.String("thread").pipe(Argument.withDescription("Thread id.")),
   tag: Argument.String("tag").pipe(Argument.withDescription("Tag, one line.")),
-  remove: Flag.Boolean("remove").pipe(Flag.withDescription("Remove the tag instead.")),
+  remove: Flag.Boolean("remove").pipe(
+    Flag.withDescription("Remove the tag instead."),
+    Flag.withDefault(false),
+  ),
 }).pipe(
   Command.withDescription("Add or remove a thread tag."),
   Command.withHandler((flags) =>
