@@ -158,23 +158,57 @@ export type SidebarTreeRole =
       readonly last: boolean;
     };
 
+/** The row below a tree's last child that reveals or hides its older finished threads. */
+export interface HandoffTreeMore {
+  readonly parentKey: string;
+  readonly count: number;
+  readonly expanded: boolean;
+}
+
 export interface HandoffTreeLayout<T> {
   readonly roleByKey: ReadonlyMap<string, SidebarTreeRole>;
+  readonly moreByLastChildKey: ReadonlyMap<string, HandoffTreeMore>;
   readonly childThreadsByParentKey: ReadonlyMap<string, readonly T[]>;
+}
+
+const FINISHED_PREVIEW_COUNT = 2;
+
+/** Finished children past the newest few, which a tree tucks away; never the open thread. */
+function olderFinishedChildren<T extends TreeThread>(
+  tree: HandoffTree<T>,
+  routeThreadKey: string | null,
+): readonly HandoffChild<T>[] {
+  return tree.children
+    .filter((child) => !child.open)
+    .slice(0, -FINISHED_PREVIEW_COUNT)
+    .filter((child) => keyOf(child.thread) !== routeThreadKey);
 }
 
 /** The rows each tree draws; a folded tree still shows the open thread. */
 export function layoutHandoffTrees<T extends TreeThread>(
   treeByParentKey: ReadonlyMap<string, HandoffTree<T>>,
-  input: { readonly foldedKeys: ReadonlySet<string>; readonly routeThreadKey: string | null },
+  input: {
+    readonly foldedKeys: ReadonlySet<string>;
+    readonly showAllKeys: ReadonlySet<string>;
+    readonly routeThreadKey: string | null;
+  },
 ): HandoffTreeLayout<T> {
   const roleByKey = new Map<string, SidebarTreeRole>();
+  const moreByLastChildKey = new Map<string, HandoffTreeMore>();
   const childThreadsByParentKey = new Map<string, readonly T[]>();
   for (const [parentKey, tree] of treeByParentKey) {
     const folded = input.foldedKeys.has(parentKey);
+    const expanded = input.showAllKeys.has(parentKey);
+    const older = folded ? [] : olderFinishedChildren(tree, input.routeThreadKey);
     const shown = folded
       ? tree.children.filter((child) => keyOf(child.thread) === input.routeThreadKey)
-      : tree.children;
+      : expanded
+        ? tree.children
+        : tree.children.filter((child) => !older.includes(child));
+    const lastShown = shown.at(-1);
+    if (older.length > 0 && lastShown !== undefined) {
+      moreByLastChildKey.set(keyOf(lastShown.thread), { parentKey, count: older.length, expanded });
+    }
     roleByKey.set(parentKey, {
       kind: "parent",
       folded,
@@ -187,7 +221,7 @@ export function layoutHandoffTrees<T extends TreeThread>(
         section: child.section,
         open: child.open,
         needsYou: child.needsYou,
-        last: index === shown.length - 1,
+        last: index === shown.length - 1 && older.length === 0,
       });
     });
     childThreadsByParentKey.set(
@@ -195,5 +229,5 @@ export function layoutHandoffTrees<T extends TreeThread>(
       shown.map((child) => child.thread),
     );
   }
-  return { roleByKey, childThreadsByParentKey };
+  return { roleByKey, moreByLastChildKey, childThreadsByParentKey };
 }

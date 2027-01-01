@@ -1564,6 +1564,8 @@ describe("sidebar handoff trees", () => {
       threadShell(activeProject.id, 2),
       planner,
       handoff(2, true),
+      handoff(3, true),
+      handoff(4, true),
     ];
     const routeThreadRef = { environmentId: activeProject.environmentId, threadId: planner.id };
     vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
@@ -1598,13 +1600,25 @@ describe("sidebar handoff trees", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    await expect.element(screen.getByText("Handoff 2").first()).toBeInTheDocument();
+    await expect.element(screen.getByText("Handoff 4").first()).toBeInTheDocument();
     const rowOrder = () =>
       [...screen.container.querySelectorAll<HTMLElement>("[data-thread-item]")].map((row) =>
         row.dataset.threadItem?.split(":").at(-1),
       );
-    // The settled child leaves the Settled shelf to sit in its parent's tree.
-    expect(rowOrder()).toEqual(["thread-1", "handoff-1", "handoff-2", "thread-2"]);
+    // Settled children leave the Settled shelf for their parent's tree, which tucks older ones away.
+    expect(rowOrder()).toEqual(["thread-1", "handoff-1", "handoff-3", "handoff-4", "thread-2"]);
+    await act(() =>
+      (screen.getByRole("button", { name: "Show 1 more" }).element() as HTMLElement).click(),
+    );
+    expect(rowOrder()).toEqual([
+      "thread-1",
+      "handoff-1",
+      "handoff-2",
+      "handoff-3",
+      "handoff-4",
+      "thread-2",
+    ]);
+    await expect.element(screen.getByRole("button", { name: "Show less" })).toBeInTheDocument();
     await expect.element(screen.getByText("1 open")).toBeInTheDocument();
 
     await act(() =>

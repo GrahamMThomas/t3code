@@ -59,6 +59,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-search";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
+import { ThreadTreeMoreRow } from "~/mods/sidebar/ThreadTreeConnector";
 import { useHandoffTrees } from "~/mods/sidebar/useHandoffTrees";
 import { sidebarRowLayoutForMachines } from "~/mods/sidebar/machineLabel";
 import { SidebarWaves } from "~/mods/sidebar/SidebarWaves";
@@ -1461,6 +1462,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozedThreadKeys,
     sectionByThreadKey,
     treeRoleByKey,
+    treeMoreByLastChildKey,
+    toggleTreeShowAll,
     dropTargetItems,
     withTreeChildren,
     toggleTreeFold,
@@ -4161,6 +4164,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         />
                       );
                     };
+                    const renderTreeMoreRow = (
+                      threadKey: string,
+                      section: SidebarSection,
+                      folderRow?: string,
+                    ) => {
+                      const more = treeMoreByLastChildKey.get(threadKey);
+                      if (more === undefined) return null;
+                      const parked = section === "snoozed" || section === "settled";
+                      return (
+                        <ThreadTreeMoreRow
+                          key={`${more.parentKey}:more`}
+                          more={more}
+                          trunk={folderRow || parked ? "line" : "card"}
+                          navigationParent={
+                            folderRow ??
+                            (parked || section === "working" ? `shelf:${section}` : undefined)
+                          }
+                          onToggle={toggleTreeShowAll}
+                        />
+                      );
+                    };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
                     const items: ReactNode[] = [
@@ -4269,7 +4293,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
                         if (!item.hidden)
-                          items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
+                          items.push(
+                            renderThreadRow(threadByKey.get(item.key)!, item.section),
+                            renderTreeMoreRow(item.key, item.section),
+                          );
                         continue;
                       }
                       if (projectFolders !== null && item.marker === "active-placeholder") {
@@ -4291,7 +4318,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           for (const thread of withTreeChildren(folder.threads)) {
-                            items.push(renderThreadRow(thread, "active", folderRow));
+                            items.push(
+                              renderThreadRow(thread, "active", folderRow),
+                              renderTreeMoreRow(threadShellKey(thread), "active", folderRow),
+                            );
                           }
                           if (showMore || folder.canShowLess) {
                             items.push(

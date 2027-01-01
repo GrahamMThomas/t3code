@@ -134,6 +134,7 @@ describe("layoutHandoffTrees", () => {
   it("marks the last child row and the parent's open count", () => {
     const layout = layoutHandoffTrees(treeByParentKey, {
       foldedKeys: new Set(),
+      showAllKeys: new Set(),
       routeThreadKey: null,
     });
     expect(ids(layout.childThreadsByParentKey.get(key("planner")) ?? [])).toEqual([
@@ -157,9 +158,55 @@ describe("layoutHandoffTrees", () => {
   it("folds to just the open thread", () => {
     const layout = layoutHandoffTrees(treeByParentKey, {
       foldedKeys: new Set([key("planner")]),
+      showAllKeys: new Set(),
       routeThreadKey: key("child-b"),
     });
     expect(ids(layout.childThreadsByParentKey.get(key("planner")) ?? [])).toEqual(["child-b"]);
     expect(layout.roleByKey.has(key("child-a"))).toBe(false);
+  });
+
+  it("tucks older finished threads behind a more row until the user shows all", () => {
+    const at = (hour: number) => `2026-12-16T0${hour}:00:00.000Z`;
+    const { treeByParentKey: trees } = nest({
+      active: [shell("planner"), shell("open", { parent: "planner", at: at(0) })],
+      settled: [1, 2, 3, 4].map((hour) =>
+        shell(`done-${hour}`, { parent: "planner", at: at(hour) }),
+      ),
+    });
+    const rows = (input: { showAll?: boolean; folded?: boolean; route?: string }) => {
+      const only = (on: boolean | undefined) => new Set(on ? [key("planner")] : []);
+      const layout = layoutHandoffTrees(trees, {
+        foldedKeys: only(input.folded),
+        showAllKeys: only(input.showAll),
+        routeThreadKey: input.route === undefined ? null : key(input.route),
+      });
+      const last = layout.roleByKey.get(key("done-4"));
+      return {
+        shown: ids(layout.childThreadsByParentKey.get(key("planner")) ?? []),
+        more: layout.moreByLastChildKey.get(key("done-4")),
+        lastLineEnds: last?.kind === "child" ? last.last : null,
+      };
+    };
+    const more = { parentKey: key("planner"), count: 2, expanded: false };
+
+    expect(rows({}), "capped").toEqual({
+      shown: ["open", "done-3", "done-4"],
+      more,
+      lastLineEnds: false,
+    });
+    expect(rows({ route: "done-1" }), "the open thread stays listed").toMatchObject({
+      shown: ["open", "done-1", "done-3", "done-4"],
+      more: { count: 1 },
+    });
+    expect(rows({ showAll: true }), "expanded").toEqual({
+      shown: ["open", "done-1", "done-2", "done-3", "done-4"],
+      more: { ...more, expanded: true },
+      lastLineEnds: false,
+    });
+    expect(rows({ folded: true, showAll: true }), "folded").toEqual({
+      shown: [],
+      more: undefined,
+      lastLineEnds: null,
+    });
   });
 });

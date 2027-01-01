@@ -1,10 +1,10 @@
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { AlarmClockIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 
 import { cn } from "~/lib/utils";
 
-import type { SidebarTreeRole } from "./threadTree";
+import type { HandoffTreeMore, SidebarTreeRole } from "./threadTree";
 
 /** The parent row's shape: a card, or a one-line row with a favicon. */
 export type SidebarTreeTrunk = "card" | "line";
@@ -26,6 +26,71 @@ export const TREE_CHILD_INSET_CLASS: Record<SidebarTreeTrunk, string> = {
   line: "ps-8",
 };
 
+const LINE_CLASS = "pointer-events-none absolute z-20 bg-muted-foreground/45";
+
+function ChildElbow(props: { readonly trunk: SidebarTreeTrunk; readonly last: boolean }) {
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          LINE_CLASS,
+          TRUNK_CLASS[props.trunk],
+          "-top-px w-px",
+          props.last ? "h-[calc(50%+1px)]" : "bottom-0",
+        )}
+      />
+      <span
+        aria-hidden
+        className={cn(
+          LINE_CLASS,
+          TRUNK_CLASS[props.trunk],
+          "top-1/2 h-px",
+          ELBOW_CLASS[props.trunk],
+        )}
+      />
+    </>
+  );
+}
+
+/** Ends a tree whose older finished threads are tucked away, and toggles them. */
+export function ThreadTreeMoreRow(props: {
+  readonly more: HandoffTreeMore;
+  readonly trunk: SidebarTreeTrunk;
+  readonly navigationParent: string | undefined;
+  readonly onToggle: (parentKey: string) => void;
+}) {
+  const gt = useGT();
+  const { count, expanded, parentKey } = props.more;
+  return (
+    <li className="relative list-none">
+      <ChildElbow trunk={props.trunk} last />
+      <button
+        type="button"
+        data-sidebar-row={`${parentKey}:more`}
+        data-sidebar-parent={props.navigationParent}
+        aria-expanded={expanded}
+        onClick={() => props.onToggle(parentKey)}
+        className={cn(
+          "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+          TREE_CHILD_INSET_CLASS[props.trunk],
+        )}
+      >
+        <ChevronDownIcon aria-hidden className={cn("size-4 shrink-0", expanded && "rotate-180")} />
+        {expanded
+          ? gt`Show less`
+          : gt`${plural(
+              { count },
+              {
+                one: part`Show ${{ count }} more`,
+                other: part`Show ${{ count }} more`,
+              },
+            )}`}
+      </button>
+    </li>
+  );
+}
+
 /** Elbow lines from the parent to each child, plus the parent's fold chevron. */
 export function ThreadTreeConnector(props: {
   readonly role: SidebarTreeRole;
@@ -34,23 +99,10 @@ export function ThreadTreeConnector(props: {
   readonly onToggleFold: (parentKey: string) => void;
 }) {
   const gt = useGT();
-  const line = "pointer-events-none absolute z-20 bg-muted-foreground/45";
   if (props.role.kind === "child") {
     return (
       <>
-        <span
-          aria-hidden
-          className={cn(
-            line,
-            TRUNK_CLASS[props.trunk],
-            "-top-px w-px",
-            props.role.last ? "h-[calc(50%+1px)]" : "bottom-0",
-          )}
-        />
-        <span
-          aria-hidden
-          className={cn(line, TRUNK_CLASS[props.trunk], "top-1/2 h-px", ELBOW_CLASS[props.trunk])}
-        />
+        <ChildElbow trunk={props.trunk} last={props.role.last} />
         {props.role.needsYou ? (
           <span
             aria-hidden
@@ -69,7 +121,7 @@ export function ThreadTreeConnector(props: {
         <span
           aria-hidden
           className={cn(
-            line,
+            LINE_CLASS,
             TRUNK_CLASS[props.trunk],
             DROP_TOP_CLASS[props.trunk],
             "bottom-0 w-px",
